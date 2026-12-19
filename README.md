@@ -260,9 +260,14 @@ announcements or timers on the R1, and the command carries no room. Home Assista
 usually plain `http`, so the launcher allows `http` to any address, and the token crosses your Wi-Fi unencrypted,
 as it does from a browser.
 
-To restyle it, edit `apps/pfrog/index.html`: the colours are CSS variables at the top and the character is a
-16 × 16 grid of letters. Open the file in a desktop browser to try it (space = side button, a sample command
-plays), then `./push-app.sh pfrog`.
+To restyle it, edit `apps/pfrog/index.html`: the colours are CSS variables at the top. Open the file in a
+desktop browser to try it (space = side button, a sample command plays), then `./push-app.sh pfrog`.
+
+The character is `apps/pfrog/frog.png`, a 36 × 36 pixel-art picture with a transparent background. It is a
+licensed stock picture, so it is not in this repository and the page shows no character without it. Make it
+from the purchased file with `tools/frog-png.py <picture.eps>` (needs Ghostscript and Pillow), or put your own
+36 × 36 picture there. The page redraws the eyes and the beak over the picture to animate him, at the places
+set in `draw()`.
 
 To test without Home Assistant: `python3 tools/fake-ha.py`, `adb reverse tcp:8123 tcp:8123`, then
 `HA_URL=http://localhost:8123 HA_TOKEN=test ./ha-setup.sh`. It plays your own recording back, which checks

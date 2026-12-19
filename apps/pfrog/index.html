@@ -7,17 +7,17 @@
 <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/ui/ui.css">
 <style>
   /* The look of this page: change the colours here. Sizes are screen pixels (480 x 640). */
-  :root { --accent: #ff5a00; --frog: #37c871; --belly: #fff; }
+  :root { --accent: #ff5a00; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 30px 30px 0; }
   header h1 { margin: 0; font-family: var(--title); font-size: 16px; line-height: 1.5; color: var(--accent); font-weight: normal; }
   #clock { font-size: 28px; line-height: 1; color: var(--dim); }
-  #frog { display: block; width: 224px; height: 224px; margin: 18px auto 0; image-rendering: pixelated; touch-action: none; }
+  #frog { display: block; width: 288px; height: 288px; margin: 10px auto 4px; image-rendering: pixelated; touch-action: none; }
   body[data-state=listening] #frog { animation: bob .5s infinite steps(2); }
   @keyframes bob { 50% { transform: translateY(-8px); } }
   #state { margin: 18px 0 0; text-align: center; font-family: var(--title); font-size: 16px; line-height: 1.5; color: var(--accent); text-transform: uppercase; }
   body[data-state=error] #state { color: #ff4d4d; }
-  #words { position: absolute; top: 366px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 0 30px 24px; text-align: center; }
+  #words { position: absolute; top: 426px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 0 30px 24px; text-align: center; }
   #heard { font-size: 28px; line-height: 1.15; color: var(--dim); overflow-wrap: anywhere; }
   #heard:not(:empty)::before { content: '\201C'; } #heard:not(:empty)::after { content: '\201D'; }
   #reply { margin-top: 8px; font-size: 32px; line-height: 1.15; overflow-wrap: anywhere; }
@@ -31,7 +31,7 @@
 </head>
 <body data-state="idle">
 <header><h1>Penguin Frog</h1><span id="clock"></span></header>
-<canvas id="frog" width="16" height="16"></canvas>
+<canvas id="frog" width="36" height="36"></canvas>
 <div id="state"></div>
 <div id="words"><div id="heard"></div><div id="reply"></div></div>
 
@@ -50,50 +50,40 @@ const TAP_MS = 350;               // a shorter press is a tap, not a command
 const LABEL = { idle: 'hold the button to talk', connecting: 'waking up', listening: 'listening',
   thinking: 'thinking', speaking: 'speaking', error: 'ribbit?' };
 
-// ── the sprite: 16 x 16, one letter per pixel. G body, W belly and eyes, O beak and feet, K pupil, . empty
-const SPRITE = [
-  '..GGG......GGG..',
-  '.GWWWG....GWWWG.',
-  '.GWWWG....GWWWG.',
-  '.GWWWGGGGGGWWWG.',
-  '..GGGGGGGGGGGG..',
-  '.GGGGGGOOGGGGGG.',
-  '.GGGGGOOOOGGGGG.',
-  '.GGGGWWWWWWGGGG.',
-  'GGGGWWWWWWWWGGGG',
-  'GGGGWWWWWWWWGGGG',
-  'GGGGWWWWWWWWGGGG',
-  '.GGGWWWWWWWWGGG.',
-  '.GGGGWWWWWWGGGG.',
-  '..GGGGGGGGGGGG..',
-  '..OOOO....OOOO..',
-  '.OOOOO....OOOOO.',
-];
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const INK = { G: css('--frog'), W: css('--belly'), O: css('--accent'), K: '#000' };
+// ── the character: frog.png, 36 x 36 pixel art, shown at 8 screen pixels each. It is a licensed picture and is
+//    not in the repository: tools/frog-png.py makes it. His eyes and beak are redrawn over it for each frame.
+const ART = new Image(); ART.src = 'frog.png';
 const ctx = $('frog').getContext('2d');
-/** eyes: 'center' | 'left' | 'right' | 'up' | 'closed'; beak: open or shut */
-function draw(eyes, beakOpen) {
-  const px = SPRITE.map(r => r.split(''));
-  for (const x0 of [2, 11]) {                                   // the two eyes: 3 x 3 whites from row 1
-    if (eyes === 'closed') { for (let y = 1; y <= 3; y++) for (let x = x0; x < x0 + 3; x++) px[y][x] = y === 2 ? 'K' : 'G'; }
-    else px[eyes === 'up' ? 1 : 2][x0 + (eyes === 'left' ? 0 : eyes === 'right' ? 2 : 1)] = 'K';
+const WHITE = '#fff', BLACK = '#000', IRIS = '#268396', BEAK = '#faa04b';
+const EYES = [11, 20];            // the left edge of each eye: a box 5 wide, rows 11 to 14
+const px = (x, y, w, h, colour) => { ctx.fillStyle = colour; ctx.fillRect(x, y, w, h); };
+/** eyes: 'center' (as painted) | 'left' | 'right' | 'closed'; beak: 'rest' (as painted) | 'open' | 'shut' */
+function draw(eyes, beak) {
+  if (!ART.naturalWidth) return;                                // not loaded, or frog.png is missing
+  ctx.clearRect(0, 0, 36, 36);
+  ctx.drawImage(ART, 0, 0);
+  for (const x0 of EYES) {
+    if (eyes === 'closed') { px(x0, 11, 5, 4, WHITE); px(x0, 13, 5, 1, BLACK); }
+    else if (eyes !== 'center') {                               // inside the eye: iris, pupil, glint
+      const iris = x0 + (eyes === 'left' ? 1 : 3), glint = x0 + (eyes === 'left' ? 3 : 1);
+      px(iris, 12, 1, 2, IRIS); px(x0 + 2, 12, 1, 2, BLACK); px(glint, 12, 1, 1, WHITE); px(glint, 13, 1, 1, BLACK);
+    }
   }
-  if (beakOpen) { px[6][7] = px[6][8] = 'K'; for (let x = 6; x <= 9; x++) px[7][x] = 'O'; }
-  ctx.clearRect(0, 0, 16, 16);
-  px.forEach((row, y) => row.forEach((c, x) => { if (INK[c]) { ctx.fillStyle = INK[c]; ctx.fillRect(x, y, 1, 1); } }));
+  if (beak === 'shut') px(16, 17, 4, 2, WHITE);                 // the lower beak goes
+  if (beak === 'open') { px(17, 17, 2, 1, BLACK); px(16, 18, 4, 1, BLACK); px(17, 18, 2, 1, BEAK); px(17, 19, 2, 1, BLACK); }
 }
+ART.onload = () => draw('center', 'rest');
 
-// ── one frame every 200 ms: he blinks when idle, looks around when thinking, moves his beak when speaking
+// ── one frame every 200 ms: he blinks when idle and waking, looks around when thinking, moves his beak when speaking
 let state = 'idle', tick = 0;
 setInterval(() => {
   tick++;
-  if (state === 'idle') draw(tick % 20 === 0 ? 'closed' : 'center', false);
-  else if (state === 'connecting') draw('up', false);
-  else if (state === 'listening') draw('center', false);
-  else if (state === 'thinking') draw(tick % 4 < 2 ? 'left' : 'right', false);
-  else if (state === 'speaking') draw('center', tick % 2 === 0);
-  else draw('closed', false);
+  if (state === 'idle') draw(tick % 20 === 0 ? 'closed' : 'center', 'rest');
+  else if (state === 'connecting') draw(tick % 2 ? 'closed' : 'center', 'rest');
+  else if (state === 'listening') draw('center', 'rest');
+  else if (state === 'thinking') draw(tick % 4 < 2 ? 'left' : 'right', 'rest');
+  else if (state === 'speaking') draw('center', tick % 2 ? 'open' : 'shut');
+  else draw('closed', 'rest');
 }, 200);
 
 function show(e) {
@@ -132,7 +122,7 @@ r1.on('pause', () => { downAt = 0; r1.assistCancel(); });
 
 const clock = () => $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 clock(); setInterval(clock, 10000);
-show({ state: 'idle' }); draw('center', false); check();
+show({ state: 'idle' }); check();
 </script>
 </body>
 </html>

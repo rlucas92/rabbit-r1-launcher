@@ -29,3 +29,5 @@ keystore.properties
 # personal screenshots/photos (README pictures live in docs/screens/)
 /screens/
 /photos/
+# the Penguin Frog character: a licensed stock picture, made locally by tools/frog-png.py
+/apps/pfrog/frog.png
