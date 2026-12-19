@@ -4,7 +4,7 @@
 # never left on). R1_WIFI=0 = cable only. R1_ENDPOINT=IP:PORT = connect to that address.
 # The USB serial is read from $R1_SERIAL or from the file .r1_serial (not in git);
 # without it, the first USB device that is not a Wi-Fi connection is used.
-R1_USB="${R1_SERIAL:-$(cat "$(dirname "${BASH_SOURCE[0]}")/.r1_serial" 2>/dev/null)}"
+R1_USB="${R1_SERIAL:-$(cat "$(dirname "${BASH_SOURCE[0]}")/.r1_serial" 2>/dev/null || true)}"
 [ -z "$R1_USB" ] && R1_USB=$(adb devices | awk 'NR>1 && $2=="device" && $1 !~ /:|_adb-tls-connect/ {print $1; exit}')
 if [ -n "$R1_USB" ] && adb devices | grep -q "^$R1_USB[[:space:]]*device"; then
   export ANDROID_SERIAL=$R1_USB

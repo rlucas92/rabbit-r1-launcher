@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Dev mode: the Mac serves the app on localhost:8080 via `adb reverse`. -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <!-- Home Assistant on the home network is plain http at an address only the owner knows
+         (Assist.kt), so http is allowed to any host. Everything else the launcher calls is https. -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

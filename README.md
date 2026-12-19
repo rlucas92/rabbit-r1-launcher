@@ -70,6 +70,10 @@ Screenshots use the built-in demo data, not real notifications.
   through Android's on-device voice, chat cards, wheel to scroll. Uses the **free** Gemini API tier with your own
   key, typed on the R1 (Settings → Gemini) and kept encrypted there; never in this repo. On the free tier Google
   may use the conversations to improve its products. Needs Wi-Fi.
+- **Penguin Frog** (this fork): a push-to-talk voice remote for [Home Assistant](https://www.home-assistant.io/).
+  Hold the side button, speak, release: the command runs through Home Assistant's preferred
+  [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
+  spoken on the R1. A press anywhere else opens it. See [Penguin Frog](#penguin-frog-home-assistant).
 - **Bussola** (compass): pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
   from walking: the GPS course, or the line between two GPS fixes far enough apart for their error (about
@@ -226,6 +230,35 @@ Nothing is flashed: the change lives in `/data` and survives reboots.
 Create a free key at <https://aistudio.google.com/apikey>, then open **Gemini** (or Settings → Gemini) on the R1
 and type it. Grant the microphone once: `adb shell pm grant dev.andrea.r1launcher android.permission.RECORD_AUDIO`.
 The model can be changed there (default `gemini-flash-latest`; on 404/429 it falls back to other Flash models).
+
+### Penguin Frog (Home Assistant)
+
+This part was added in this fork and was built on **CipherOS 7.0 (Android 16)**, not on the LineageOS GSI.
+
+1. In Home Assistant, set up an Assist pipeline with speech-to-text and text-to-speech, and create a
+   long-lived access token (your profile → Security).
+2. Join the R1 to the same Wi-Fi as Home Assistant.
+3. With the R1 on the cable, run `./ha-setup.sh` and give it the address (for example
+   `http://homeassistant.local:8123`) and the token. Both are stored on the R1 only, encrypted. The token is
+   typed hidden and never appears on a command line.
+4. Open **Penguin Frog** (a press of the side button), hold the button, speak, release.
+
+What it is not: Home Assistant does not see the R1 as a satellite device, so there is no wake word, no
+announcements or timers on the R1, and the command carries no room. Home Assistant on a home network is
+usually plain `http`, so the launcher allows `http` to any address, and the token crosses your Wi-Fi unencrypted,
+as it does from a browser.
+
+To restyle it, edit `apps/pfrog/index.html`: the colours are CSS variables at the top and the character is a
+16 × 16 grid of letters. Open the file in a desktop browser to try it (space = side button, a sample command
+plays), then `./push-app.sh pfrog`.
+
+To test without Home Assistant: `python3 tools/fake-ha.py`, `adb reverse tcp:8123 tcp:8123`, then
+`HA_URL=http://localhost:8123 HA_TOKEN=test ./ha-setup.sh`. It plays your own recording back, which checks
+the button, the microphone and the speaker.
+
+On CipherOS two things differ from the GSI: pick a WebView once with
+`adb shell cmd webviewupdate set-webview-implementation com.android.webview` (without it the launcher
+crashes at start), and the wheel arrives as volume keys, which the launcher now accepts.
 
 ### 6. Connecting: USB cable
 

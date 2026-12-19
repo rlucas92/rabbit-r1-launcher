@@ -43,12 +43,15 @@ class MainActivity : Activity(), SensorEventListener {
         const val HOME_URL = "$ORIGIN/assets/home/index.html"
         const val DEV_URL = "http://localhost:8080/"
         const val CAMERA_URL = "$ORIGIN/apps/camera/index.html"
-        /** apps that use a single press themselves; elsewhere a press opens the Camera */
-        val BUTTON_APPS = listOf("camera", "gemini", "hello")
+        const val ASSIST_URL = "$ORIGIN/apps/pfrog/index.html"
+        /** apps that use a single press themselves; elsewhere a press opens Penguin Frog */
+        val BUTTON_APPS = listOf("camera", "gemini", "hello", "pfrog")
         /** The launcher's photo folders inside Pictures (Memoria counts and cleans only these). */
         val PHOTO_FOLDERS = listOf("Rullino")
         /** set by a page while it needs the side button (e.g. to confirm in a menu); reset on every page */
         @Volatile var pageWantsButton = false
+        /** set by a page that uses a hold of the side button itself (push-to-talk); reset on every page */
+        @Volatile var pageWantsHold = false
         /** set by a page while back should close something of its own (a menu, a full view) instead of going home */
         @Volatile var pageWantsBack = false
         private const val TAG = "R1Launcher"
@@ -83,7 +86,8 @@ class MainActivity : Activity(), SensorEventListener {
         SideButton(onEvent = { onButton(it) }, sleep = { sleepNow() }, powerMenu = { KeyBus.service?.powerMenu() },
             // instant press (no 300 ms wait for a double press) in the Camera, in the menu and in pages that
             // take the button (Settings, Share menu): a double press still sleeps
-            instant = { dock.visibility == View.VISIBLE || pageWantsButton || web.url?.contains("/apps/camera/") == true })
+            instant = { dock.visibility == View.VISIBLE || pageWantsButton || web.url?.contains("/apps/camera/") == true },
+            hold = { pageWantsHold && dock.visibility != View.VISIBLE })
     }
     private lateinit var root: android.widget.FrameLayout
 
@@ -144,7 +148,7 @@ class MainActivity : Activity(), SensorEventListener {
                 loader.shouldInterceptRequest(request.url)
             override fun onPageCommitVisible(view: WebView, url: String) { revealBack() }
             // a new page: the GPS and the compass are on only while the page that asked for them is open
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { Locator.stop(); stopHeading(); pageWantsButton = false; pageWantsBack = false }
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { Locator.stop(); stopHeading(); Assist.cancel(); pageWantsButton = false; pageWantsHold = false; pageWantsBack = false }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -199,6 +203,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         emit("pause", JSONObject())           // screen off: the Camera releases the camera
+        Assist.cancel()
         KeyBus.launcherInForeground = false
         KeyBus.listener = null
         NotifBus.listener = null
@@ -852,15 +857,13 @@ class MainActivity : Activity(), SensorEventListener {
     // ---- input ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        when (event.keyCode) {
-            // The R1 scroll wheel is a hall sensor that sends DPAD up/down.
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (event.action == KeyEvent.ACTION_DOWN) {
-                    val dir = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) "up" else "down"
-                    if (dock.visibility == View.VISIBLE) moveDock(dir) else emit("wheel", JSONObject().put("dir", dir))
-                }
-                return true
+        wheelDir(event)?.let { dir ->
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (dock.visibility == View.VISIBLE) moveDock(dir) else emit("wheel", JSONObject().put("dir", dir))
             }
+            return true
+        }
+        when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 if (event.action == KeyEvent.ACTION_UP) {
                     if (dock.visibility == View.VISIBLE) hideDock()
@@ -887,8 +890,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (type == "press" && dock.visibility == View.VISIBLE) {
             val go = dockActions.getOrNull(dockSel); hideDock(); go?.invoke(); return
         }
-        // single press: anywhere but the Camera it opens the Camera; in the Camera it shoots
-        if (type == "press" && !pageWantsButton && BUTTON_APPS.none { web.url?.contains("/apps/$it/") == true }) { r1Vibrate(20); go(CAMERA_URL); return }
+        // single press: in the Camera it shoots; in an app that has no use for it, it opens Penguin Frog
+        if (type == "press" && !pageWantsButton && BUTTON_APPS.none { web.url?.contains("/apps/$it/") == true }) { r1Vibrate(20); go(ASSIST_URL); return }
         emit("button", JSONObject().put("type", type))
     }
 
@@ -1238,6 +1241,14 @@ class MainActivity : Activity(), SensorEventListener {
             Thread { emit("gemini", Gemini.ask(this@MainActivity, body).put("id", id)) }.start()
         }
         @JavascriptInterface fun stopSpeaking() { tts?.stop() }
+
+        // Penguin Frog (Home Assistant Assist): the address and the token stay native; the page gets "assist" events
+        @JavascriptInterface fun assistStatus(): String = Assist.status(this@MainActivity).toString()
+        @JavascriptInterface fun assistStart() { Assist.start(this@MainActivity) { emit("assist", it) } }
+        @JavascriptInterface fun assistStop() { Assist.stop() }
+        @JavascriptInterface fun assistCancel() { Assist.cancel() }
+        @JavascriptInterface fun assistForget() { Assist.forget(this@MainActivity) }
+        @JavascriptInterface fun captureHold(on: Boolean) { pageWantsHold = on }
         @JavascriptInterface fun speaking(): Boolean = tts?.isSpeaking == true
 
         /** Volume of "music" (media) or "notification" (notifications + ringtone): { level, max }. */

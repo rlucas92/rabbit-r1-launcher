@@ -38,6 +38,16 @@
       });
     },
     stopSpeaking() { N && N.stopSpeaking(); },
+    // Penguin Frog (Home Assistant Assist): the address and the token are kept encrypted by the launcher.
+    //   r1.captureHold(true); r1.assistStart() on button 'down', r1.assistStop() on 'up'
+    //   r1.on('assist', e => e.state, e.heard, e.reply, e.message)
+    //   state: 'connecting' | 'listening' | 'thinking' | 'speaking' | 'idle' | 'error'
+    assistStatus() { return N ? JSON.parse(N.assistStatus()) : { configured: true, host: 'browser preview' }; },
+    assistStart() { N ? N.assistStart() : fakeAssist('start'); },
+    assistStop() { N ? N.assistStop() : fakeAssist('stop'); },
+    assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
+    assistForget() { N && N.assistForget(); },
+    captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
     // Position: GPS on only while the page is open (the launcher stops it on pause / page change).
     //   r1.locStart(); r1.on('location', l => l.lat, l.lon, l.acc, l.alt, l.speed, l.bearing, l.sats...)
     locStart() { N && N.locStart && N.locStart(); },
@@ -130,6 +140,16 @@
     volume(stream = 'music') { return N ? JSON.parse(N.volume(stream)) : { level: 7, max: 15 }; },
     setVolume(stream, level, beep = true) { return N ? JSON.parse(N.setVolume(stream, level | 0, !!beep)) : { level, max: 15 }; },
   };
+  // In the Mac browser there is no hub: play a sample command so the page can be designed there.
+  let fakeTimers = [];
+  function fakeAssist(what) {
+    fakeTimers.forEach(clearTimeout); fakeTimers = [];
+    const at = (ms, d) => fakeTimers.push(setTimeout(() => __r1emit('assist', Object.assign({ heard: '', reply: '' }, d)), ms));
+    const heard = 'turn on the lights', reply = 'Ribbit. The lights are on.';
+    if (what === 'start') at(0, { state: 'listening' });
+    else if (what === 'cancel') at(0, { state: 'idle' });
+    else { at(0, { state: 'thinking' }); at(700, { state: 'thinking', heard }); at(1500, { state: 'speaking', heard, reply }); at(4000, { state: 'idle', heard, reply }); }
+  }
   window.__r1emit = (type, detail) => {
     if (type === 'photo-saved') { const f = saving[detail.id]; delete saving[detail.id]; f && f(detail.path); }
     for (const fn of handlers[type] || []) { try { fn(detail); } catch (e) { console.error(e); } }

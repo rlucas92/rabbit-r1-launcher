@@ -35,6 +35,7 @@ dependencies {
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")      // WebSocket to Home Assistant (Assist.kt)
     // local certificate authority for the Wi-Fi photo page (https on the LAN)
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
     implementation("com.sun.mail:android-activation:1.6.7")
