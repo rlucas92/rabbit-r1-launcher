@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -29,7 +29,7 @@
 </style>
 </head>
 <body>
-<header><h1>Bussola</h1><div id="dots"><i class="on"></i><i></i></div></header>
+<header><h1>Compass</h1><div id="dots"><i class="on"></i><i></i></div></header>
 
 <div class="view show" id="v0">
   <canvas id="rose" width="120" height="120"></canvas>
@@ -92,19 +92,19 @@
   // heading: the magnetometer if there is one; the R1 has none: the GPS course while you walk,
   // then the gyroscope from there on (estimated: it drifts, so it fades and is reset by the GPS)
   function heading() {
-    if (sensorDeg != null) return { deg: sensorDeg, src: 'sensore magnetico', q: 1 };
+    if (sensorDeg != null) return { deg: sensorDeg, src: 'magnetic sensor', q: 1 };
     if (loc.bearing != null && (loc.speed || 0) > ((loc.acc || 99) < 10 ? .8 : 1.2) && (loc.acc || 99) < 20 && loc.age < 10) {
       if (alpha != null) cal = { off: loc.bearing + alpha, t: Date.now() };
-      return { deg: loc.bearing, src: 'direzione dal GPS', q: 1 };
+      return { deg: loc.bearing, src: 'heading from GPS', q: 1 };
     }
-    if (moved && Date.now() - moved.t < 5000 && alpha == null) return { deg: moved.deg, src: 'direzione dal percorso', q: 1 };
+    if (moved && Date.now() - moved.t < 5000 && alpha == null) return { deg: moved.deg, src: 'heading from path', q: 1 };
     if (cal && alpha != null) {
       const age = (Date.now() - cal.t) / 1000;
-      if (age < HOLD) return { deg: norm(cal.off - alpha), src: `stimata col giroscopio · orientata ${ago(Math.round(age))}`, q: 1 - .6 * age / HOLD };
+      if (age < HOLD) return { deg: norm(cal.off - alpha), src: `gyro estimate · set ${ago(Math.round(age))}`, q: 1 - .6 * age / HOLD };
     }
     return null;
   }
-  const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const card = d => CARD[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 
   // ── compass rose: drawn small, rotated, then snapped to solid pixels and scaled up 3x
@@ -122,7 +122,7 @@
       cx.beginPath(); cx.moveTo(Math.sin(t) * r, -Math.cos(t) * r); cx.lineTo(Math.sin(t) * 50, -Math.cos(t) * 50); cx.stroke();
     }
     cx.font = '8px "Press Start 2P"'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    [['N', 0], ['E', 90], ['S', 180], ['O', 270]].forEach(([l, a]) => {
+    [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([l, a]) => {
       const t = a * Math.PI / 180;
       cx.save(); cx.translate(Math.sin(t) * 31, -Math.cos(t) * 31); cx.rotate(t);
       cx.fillStyle = l === 'N' ? RD : WH; cx.fillText(l, 0, 1); cx.restore();
@@ -146,24 +146,24 @@
     const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 3600 - m * 60).toFixed(1);
     return `${d}° ${String(m).padStart(2, '0')}' ${s.padStart(4, '0')}" ${v >= 0 ? pos : neg}`;
   }
-  function ago(s) { return s < 5 ? 'ora' : s < 60 ? `${s} s fa` : s < 3600 ? `${Math.round(s / 60)} min fa` : `${Math.round(s / 3600)} h fa`; }
+  function ago(s) { return s < 5 ? 'now' : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; }
   function problem() {
-    if (!loc.allowed) return 'Manca il permesso posizione per il launcher.';
-    if (!loc.enabled) return 'La posizione è spenta nelle impostazioni di Android.';
+    if (!loc.allowed) return 'The launcher has no location permission.';
+    if (!loc.enabled) return 'Location is off in Android settings.';
     return '';
   }
   function rows() {
-    const p = problem(), sats = loc.sats >= 0 ? `${loc.sats} usati · ${loc.satsSeen} visti` : '—';
-    $('wait').textContent = p || (loc.lat == null ? 'Cerco i satelliti… all\'aperto è molto più veloce.' :
-      loc.age > 120 ? `Ultima posizione ${ago(loc.age)}: cerco quella nuova…` : '');
+    const p = problem(), sats = loc.sats >= 0 ? `${loc.sats} used · ${loc.satsSeen} seen` : '—';
+    $('wait').textContent = p || (loc.lat == null ? 'Looking for satellites… much faster outdoors.' :
+      loc.age > 120 ? `Last fix ${ago(loc.age)}: looking for a new one…` : '');
     const R = [];
     if (loc.lat != null) {
-      R.push(['Latitudine', dms(loc.lat, 'N', 'S'), 'big'], ['Longitudine', dms(loc.lon, 'E', 'O'), 'big'],
-        ['Decimali', `${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}`]);
-      R.push(['Altitudine · precisione', `${loc.alt != null ? Math.round(loc.alt) + ' m' : '—'} · ${loc.acc != null ? '±' + Math.round(loc.acc) + ' m' : '—'}`]);
-      R.push(['Velocità · aggiornata', `${loc.speed != null ? (loc.speed * 3.6).toFixed(1) + ' km/h' : '—'} · ${ago(loc.age)}`]);
+      R.push(['Latitude', dms(loc.lat, 'N', 'S'), 'big'], ['Longitude', dms(loc.lon, 'E', 'W'), 'big'],
+        ['Decimal', `${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}`]);
+      R.push(['Altitude · accuracy', `${loc.alt != null ? Math.round(loc.alt) + ' m' : '—'} · ${loc.acc != null ? '±' + Math.round(loc.acc) + ' m' : '—'}`]);
+      R.push(['Speed · updated', `${loc.speed != null ? (loc.speed * 3.6).toFixed(1) + ' km/h' : '—'} · ${ago(loc.age)}`]);
     }
-    R.push(['Satelliti', sats]);
+    R.push(['Satellites', sats]);
     $('rows').innerHTML = '';
     R.forEach(([k, v, cls]) => {
       const el = document.createElement('div'); el.className = 'row' + (cls ? ' ' + cls : '');
@@ -186,10 +186,10 @@
     } else {
       rose(shown || 0, 0);
       $('deg').textContent = '--';
-      $('src').textContent = problem() || (info.magnetometer ? 'calibra: muovi l\'R1 a forma di 8' :
-        loc.lat == null ? 'Cerco i satelliti… all\'aperto è molto più veloce.' :
-        (loc.acc || 99) > 15 ? `Precisione ±${Math.round(loc.acc)} m: troppo bassa per orientarsi. All'aperto va molto meglio.` :
-        `Cammina in linea retta, con l'R1 davanti a te, per circa ${Math.round(Math.max(8, 4 * loc.acc))} m: così la bussola si orienta (precisione ±${Math.round(loc.acc)} m).`);
+      $('src').textContent = problem() || (info.magnetometer ? 'calibrate: move the R1 in a figure 8' :
+        loc.lat == null ? 'Looking for satellites… much faster outdoors.' :
+        (loc.acc || 99) > 15 ? `Accuracy ±${Math.round(loc.acc)} m: too low to find direction. Much better outdoors.` :
+        `Walk in a straight line, R1 in front of you, for about ${Math.round(Math.max(8, 4 * loc.acc))} m to set the compass (accuracy ±${Math.round(loc.acc)} m).`);
     }
   }
   document.fonts.ready.then(draw); draw();

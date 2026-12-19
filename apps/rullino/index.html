@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -54,22 +54,22 @@
 </style>
 </head>
 <body>
-<header><h1>Rullino</h1><span><span id="count"></span><button id="wifi" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/wifi.svg)"></i>Wi-Fi</button></span></header>
+<header><h1>Camera roll</h1><span><span id="count"></span><button id="wifi" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/wifi.svg)"></i>Wi-Fi</button></span></header>
 <div id="list"></div>
 <div id="full">
   <img id="img">
   <div id="info"><span id="when"></span><span id="pos"></span></div>
-  <div id="bar"><button id="close" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/arrow-left.svg)"></i></button><button id="share" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/share.svg);--px-size:24px"></i>condividi</button><button id="del" class="r1-btn danger">cancella</button></div>
+  <div id="bar"><button id="close" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/arrow-left.svg)"></i></button><button id="share" class="r1-btn"><i class="px" style="--px:url(/assets/ui/icons/share.svg);--px-size:24px"></i>share</button><button id="del" class="r1-btn danger">delete</button></div>
 </div>
 <div id="net">
-  <h2>Scarica sul telefono o sul Mac</h2>
+  <h2>Download to phone or Mac</h2>
   <img id="qr">
   <div id="url"></div>
-  <p>Inquadra il QR con l'iPhone o scrivi l'indirizzo sul Mac (stessa rete Wi-Fi).
-  Il link è sempre lo stesso e resta attivo anche a schermo spento, finché non tocchi «spegni».</p>
-  <div id="bar2"><button id="netoff" class="r1-btn danger">spegni</button><button id="netclose" class="r1-btn primary">ok</button></div>
+  <p>Scan the QR with the iPhone or type the address on the Mac (same Wi-Fi).
+  The link stays the same and stays on with the screen off, until you tap "stop".</p>
+  <div id="bar2"><button id="netoff" class="r1-btn danger">stop</button><button id="netclose" class="r1-btn primary">ok</button></div>
 </div>
-<div id="sheet"><h2>Condividi</h2><div id="opts"></div></div>
+<div id="sheet"><h2>Share</h2><div id="opts"></div></div>
 <script>
   const FOLDER = 'Rullino';
   const $ = id => document.getElementById(id);
@@ -79,9 +79,9 @@
   const dayLabel = t => {
     const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
     const diff = Math.round((today - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
-    if (diff === 0) return 'oggi';
-    if (diff === 1) return 'ieri';
-    return d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (diff === 0) return 'today';
+    if (diff === 1) return 'yesterday';
+    return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   };
   const src = n => `/photos/${FOLDER}/${n}`;
   const isFull = () => $('full').style.display === 'block';
@@ -91,9 +91,9 @@
   function load() {
     photos = r1.photos(FOLDER).sort((a, b) => timeOf(b) - timeOf(a));
     sel = Math.min(sel, Math.max(0, photos.length - 1));
-    $('count').textContent = photos.length ? `${photos.length} foto` : '';
+    $('count').textContent = photos.length ? `${photos.length} photos` : '';
     const list = $('list'); list.innerHTML = '';
-    if (!photos.length) { list.innerHTML = '<div id="empty">Nessuna foto.<br>Scatta con l\'app Camera</div>'; return; }
+    if (!photos.length) { list.innerHTML = '<div id="empty">No photos.<br>Shoot with the Camera app</div>'; return; }
     let grid, last = '';
     photos.forEach((n, i) => {
       const label = dayLabel(timeOf(n));
@@ -119,7 +119,7 @@
     const n = photos[sel]; if (!n) return closeFull();
     $('img').src = src(n);
     const t = timeOf(n);
-    $('when').textContent = t ? `${dayLabel(t)} · ${new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : '';
+    $('when').textContent = t ? `${dayLabel(t)} · ${new Date(t).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : '';
     $('pos').textContent = `${sel + 1}/${photos.length}`;
     resetDel();
   }
@@ -131,10 +131,10 @@
     isFull() ? showFull() : mark();
   }
 
-  function resetDel() { clearTimeout(confirmT); $('del').textContent = 'cancella'; $('del').className = 'r1-btn danger'; }
+  function resetDel() { clearTimeout(confirmT); $('del').textContent = 'delete'; $('del').className = 'r1-btn danger'; }
   $('del').onclick = () => {
     if (!$('del').classList.contains('confirm')) {   // first tap asks to confirm
-      $('del').textContent = 'sicuro?'; $('del').className = 'r1-btn danger confirm';
+      $('del').textContent = 'sure?'; $('del').className = 'r1-btn danger confirm';
       confirmT = setTimeout(resetDel, 3000); return;
     }
     r1.deletePhoto(FOLDER, photos[sel]); r1.vibrate(40);
@@ -150,10 +150,10 @@
     const name = photos[sel]; if (!name) return;
     const apps = r1.shareTargets().map(a => ({ img: a.icon, name: a.label, run: () => { closeShare(); r1.sharePhotoTo(FOLDER, name, a.pkg, a.cls); } }));
     opts = [...shareExtras.filter(x => !x.available || x.available()),
-      { icon: 'wifi', name: 'Wi-Fi / iPhone', desc: 'scarica dal telefono o dal Mac', run: () => { closeShare(); $('wifi').onclick(); } },
+      { icon: 'wifi', name: 'Wi-Fi / iPhone', desc: 'download to phone or Mac', run: () => { closeShare(); $('wifi').onclick(); } },
       ...apps,
-      { icon: 'grid', name: 'Altro…', desc: 'condivisione di Android', run: () => { closeShare(); r1.sharePhoto(FOLDER, name); } },
-      { icon: 'close', name: 'Chiudi', run: closeShare }];
+      { icon: 'grid', name: 'More…', desc: 'Android sharing', run: () => { closeShare(); r1.sharePhoto(FOLDER, name); } },
+      { icon: 'close', name: 'Close', run: closeShare }];
     osel = 0; $('opts').innerHTML = '';
     opts.forEach((o, i) => {
       const el = document.createElement('div'); el.className = 'op';

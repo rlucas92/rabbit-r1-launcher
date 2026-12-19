@@ -1,7 +1,7 @@
 {
   "name": "Settings",
   "icon": "⚙️",
-  "description": "Account, meteo, Wi-Fi, test e info",
+  "description": "Accounts, weather, Wi-Fi, tests and info",
   "order": 99,
   "pixel": "cog"
 }

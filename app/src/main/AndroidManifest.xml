@@ -64,7 +64,7 @@
         <service
             android:name=".ButtonService"
             android:exported="false"
-            android:label="R1 Launcher: tasto laterale"
+            android:label="R1 Launcher: side button"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -76,7 +76,7 @@
         <service
             android:name=".NotifService"
             android:exported="true"
-            android:label="R1 Launcher: notifiche"
+            android:label="R1 Launcher: notifications"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

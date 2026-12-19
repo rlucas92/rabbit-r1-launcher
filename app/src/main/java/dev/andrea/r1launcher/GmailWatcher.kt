@@ -147,9 +147,9 @@ object GmailWatcher {
             } catch (e: Exception) {
                 connected = false
                 lastError = when {
-                    e is javax.mail.AuthenticationFailedException -> "Accesso rifiutato: controlla email e password per le app"
+                    e is javax.mail.AuthenticationFailedException -> "Login refused: check email and app password"
                     e is javax.mail.MessagingException && (e.nextException is java.io.IOException || e is com.sun.mail.util.MailConnectException) ->
-                        "Non raggiungo Gmail: l'R1 è connesso al Wi-Fi?"
+                        "Can't reach Gmail: is the R1 on Wi-Fi?"
                     else -> e.javaClass.simpleName + ": " + (e.message ?: "")
                 }
                 Log.w(TAG, "check failed: ${e.javaClass.simpleName}")   // never log credentials
@@ -220,7 +220,7 @@ object GmailWatcher {
         val uid = inbox.getUID(m)
         if ("gmail:$uid" in hidden(appCtx ?: return)) return  // deleted on the R1
         val from = (m.from?.firstOrNull() as? InternetAddress)?.let { it.personal ?: it.address } ?: "?"
-        val subject = m.subject ?: "(senza oggetto)"
+        val subject = m.subject ?: "(no subject)"
         val item = JSONObject()
             .put("key", "gmail:$uid")
             .put("pkg", "gmail-imap")

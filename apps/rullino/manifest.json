@@ -1,6 +1,6 @@
 {
-  "name": "Rullino",
+  "name": "Camera roll",
   "icon": "🎞️",
-  "description": "Tutte le foto della Camera",
+  "description": "All photos from the Camera",
   "pixel": "image"
 }

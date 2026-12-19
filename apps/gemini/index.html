@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -53,41 +53,41 @@
 </style>
 </head>
 <body>
-<header><h1>Gemini</h1><div class="hbtns"><span class="hb" id="new">nuova</span><span class="hb" id="keyBtn">chiave</span></div></header>
-<div id="chat"><div id="hello">Premi il <b>tasto laterale</b> e parla.<br>Ripremi, o fai una pausa, per mandare.<br>La rotella scorre la chat.</div></div>
-<div id="foot"><div id="bars" class="idle"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="state">premi il tasto e parla</div></div>
+<header><h1>Gemini</h1><div class="hbtns"><span class="hb" id="new">new</span><span class="hb" id="keyBtn">key</span></div></header>
+<div id="chat"><div id="hello">Press the <b>side button</b> and talk.<br>Press again, or pause, to send.<br>The wheel scrolls the chat.</div></div>
+<div id="foot"><div id="bars" class="idle"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="state">press the button and talk</div></div>
 
 <div class="page" id="offline">
-  <h1>Serve il Wi-Fi</h1>
-  <div class="card"><div class="small" style="margin-top:0">Gemini funziona solo con internet. L'R1 ora non è connesso.</div>
-    <button class="ghost" id="wifi">Apri impostazioni Wi-Fi</button>
-    <button class="ghost" id="retry">Riprova</button></div>
+  <h1>Wi-Fi needed</h1>
+  <div class="card"><div class="small" style="margin-top:0">Gemini needs internet. The R1 is offline.</div>
+    <button class="ghost" id="wifi">Open Wi-Fi settings</button>
+    <button class="ghost" id="retry">Retry</button></div>
 </div>
 
 <div class="page" id="setup">
-  <h1>Chiave Gemini</h1>
+  <h1>Gemini key</h1>
   <div class="card">
     <ol>
-      <li>Dal telefono o dal Mac apri <code>aistudio.google.com/apikey</code> e accedi con Google.</li>
-      <li>Tocca <b>Create API key</b> e copia la chiave (inizia con <code>AIza</code> o <code>AQ.</code>).</li>
-      <li>Scrivila qui sotto. È gratis: c'è un limite di richieste al giorno.</li>
+      <li>On your phone or Mac open <code>aistudio.google.com/apikey</code> and sign in with Google.</li>
+      <li>Tap <b>Create API key</b> and copy the key (starts with <code>AIza</code> or <code>AQ.</code>).</li>
+      <li>Type it below. It is free, with a daily request limit.</li>
     </ol>
-    <label for="key">Chiave API</label>
+    <label for="key">API key</label>
     <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
-    <label for="model">Modello (lascia così se non sai)</label>
+    <label for="model">Model (leave as is if unsure)</label>
     <input id="model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="save">Salva</button>
-    <button class="ghost" id="cancel">Indietro</button>
-    <button class="ghost" id="forget" style="display:none">Cancella la chiave</button>
+    <button id="save">Save</button>
+    <button class="ghost" id="cancel">Back</button>
+    <button class="ghost" id="forget" style="display:none">Delete the key</button>
     <div class="small" id="keyState"></div>
-    <div class="small">La chiave resta solo sull'R1, cifrata. Nel piano gratuito Google può usare le conversazioni per migliorare i suoi prodotti: non dire cose private.</div>
+    <div class="small">The key stays on the R1, encrypted. On the free plan Google may use conversations to improve its products: don't say private things.</div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const SYSTEM = 'Sei un assistente vocale su un piccolo dispositivo tascabile. Rispondi in italiano parlato, breve ' +
-  '(al massimo 3 frasi, salvo richiesta), senza markdown, elenchi, emoji o simboli: il testo viene letto ad alta voce.';
+const SYSTEM = 'You are a voice assistant on a small pocket device. Answer in short spoken English ' +
+  '(at most 3 sentences unless asked), with no markdown, lists, emoji or symbols: the text is read aloud.';
 let history = [];                 // [{ role: 'user'|'model', text }], last turns only
 let state = 'idle';               // idle | rec | think | speak
 
@@ -102,7 +102,7 @@ function check() {
 function openSetup() {
   const st = r1.geminiStatus();
   $('key').value = ''; $('model').value = st.model || 'gemini-flash-latest';
-  $('keyState').textContent = st.configured ? `Chiave salvata ${st.hint}. Scrivine una nuova per cambiarla.` : 'Nessuna chiave salvata.';
+  $('keyState').textContent = st.configured ? `Key saved ${st.hint}. Type a new one to change it.` : 'No key saved.';
   $('forget').style.display = st.configured ? 'block' : 'none';
   $('cancel').style.display = st.configured ? 'block' : 'none';
   show('setup');
@@ -110,8 +110,8 @@ function openSetup() {
 $('save').onclick = () => {
   const k = $('key').value.trim(), m = $('model').value.trim();
   const st = r1.geminiStatus();
-  if (!k && !st.configured) { $('keyState').textContent = 'Scrivi la chiave.'; return; }
-  if (k && (/\s/.test(k) || k.length < 20)) { $('keyState').textContent = 'La chiave non sembra giusta: copiala tutta.'; return; }
+  if (!k && !st.configured) { $('keyState').textContent = 'Type the key.'; return; }
+  if (k && (/\s/.test(k) || k.length < 20)) { $('keyState').textContent = 'The key looks wrong: copy all of it.'; return; }
   r1.geminiSetup(k || '', m);
   if (!k) { /* only the model changed: keep the key */ }
   $('key').value = ''; r1.vibrate(20); check();
@@ -136,8 +136,8 @@ function card(kind, who, text) {
 function setState(s, text) {
   state = s;
   $('bars').className = s === 'rec' ? '' : s === 'think' ? 'think' : s === 'speak' ? '' : 'idle';
-  $('state').textContent = text || { idle: 'premi il tasto e parla', rec: 'ti ascolto… ripremi per mandare',
-    think: 'penso…', speak: 'parlo… premi per fermare' }[s];
+  $('state').textContent = text || { idle: 'press the button and talk', rec: 'listening… press again to send',
+    think: 'thinking…', speak: 'speaking… press to stop' }[s];
   if (s !== 'rec') [...$('bars').children].forEach(b => b.style.height = '12px');
 }
 
@@ -167,7 +167,7 @@ async function startRec() {
     rec = { stream, ac, proc, chunks, rate: ac.sampleRate };
     setState('rec'); r1.vibrate(25);
   } catch (e) {
-    card('err', 'errore', 'Non riesco a usare il microfono: ' + e.message);
+    card('err', 'error', 'Can\'t use the microphone: ' + e.message);
     setState('idle');
   }
 }
@@ -176,7 +176,7 @@ function stopRec(cancel) {
   const r = rec; rec = null;
   r.proc.disconnect(); r.stream.getTracks().forEach(t => t.stop()); r.ac.close();
   r1.vibrate(15);
-  if (cancel) { setState('idle', 'non ho sentito niente: riprova'); return; }
+  if (cancel) { setState('idle', 'heard nothing: try again'); return; }
   const wav = toWav(r.chunks, r.rate, 16000);
   ask(wav);
 }
@@ -206,7 +206,7 @@ async function ask(wavB64) {
   const contents = history.map(h => ({ role: h.role, parts: [{ text: h.text }] }));
   contents.push({ role: 'user', parts: [
     { inlineData: { mimeType: 'audio/wav', data: wavB64 } },
-    { text: 'Messaggio vocale. Trascrivi cosa ho detto in "tu" e rispondi in "risposta".' }] });
+    { text: 'Voice message. Transcribe what I said in "tu" and answer in "risposta".' }] });
   const body = {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents,
@@ -222,25 +222,25 @@ async function ask(wavB64) {
     const txt = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
     const o = JSON.parse(txt); tu = (o.tu || '').trim(); risposta = (o.risposta || '').trim();
   } catch (e) { }
-  if (!risposta) { card('err', 'errore', 'Risposta vuota: riprova.'); setState('idle'); return; }
-  card('me', 'tu', tu || '(messaggio vocale)');
+  if (!risposta) { card('err', 'error', 'Empty answer: try again.'); setState('idle'); return; }
+  card('me', 'you', tu || '(voice message)');
   card('ai', 'gemini', risposta);
-  history.push({ role: 'user', text: tu || '(messaggio vocale)' }, { role: 'model', text: risposta });
+  history.push({ role: 'user', text: tu || '(voice message)' }, { role: 'model', text: risposta });
   history = history.slice(-12);                          // last 6 exchanges
   speak(risposta);
 }
 function failed(r) {
-  const msg = r.status === 429 ? 'Hai raggiunto il limite gratuito di Gemini per ora. Riprova tra un po\' (o domani).'
-    : r.status === 400 && /API_KEY|api key/i.test(r.body) ? 'La chiave non è valida: controllala in "chiave".'
-    : r.status === 401 || r.status === 403 ? 'La chiave non funziona: controllala in "chiave".'
-    : r.status === 503 || r.status === 500 ? 'Gemini è sovraccarico in questo momento. Riprova tra poco.'
-    : r.status === 0 ? 'Non raggiungo Gemini: controlla il Wi-Fi.'
-    : `Errore ${r.status}: riprova.`;
-  card('err', 'errore', msg); setState('idle');
+  const msg = r.status === 429 ? 'You hit the free Gemini limit for now. Try again later (or tomorrow).'
+    : r.status === 400 && /API_KEY|api key/i.test(r.body) ? 'The key is not valid: check it in "key".'
+    : r.status === 401 || r.status === 403 ? 'The key does not work: check it in "key".'
+    : r.status === 503 || r.status === 500 ? 'Gemini is overloaded right now. Try again soon.'
+    : r.status === 0 ? 'Can\'t reach Gemini: check the Wi-Fi.'
+    : `Error ${r.status}: try again.`;
+  card('err', 'error', msg); setState('idle');
 }
 let speakT;
 function speak(text) {
-  setState('speak'); r1.speak(text, 'it-IT');
+  setState('speak'); r1.speak(text, 'en-US');
   clearInterval(speakT);
   let started = false;
   speakT = setInterval(() => {                            // back to idle when the voice ends

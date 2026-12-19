@@ -6,7 +6,7 @@
 //           r1.on('button', e => e.type)         // 'down' | 'up' | 'press' | 'longpress' | 'cancel' (Camera: the press was the start of a double press)
 //           r1.on('motion', e => e.kind, e.x...) // after r1.motion(true); kind 'accel' | 'gyro'
 //           r1.on('back',   () => ...)           // back gesture on the home screen
-// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.speak(text, 'it-IT'),
+// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.speak(text, 'en-US'),
 //           r1.motion(true|false), r1.apps(), r1.info()
 // Camera/microphone: the standard navigator.mediaDevices.getUserMedia(...)
 (function () {
@@ -68,7 +68,7 @@
     speaking() { return N ? N.speaking() : false; },
     openDev() { N && N.openDev(); },
     vibrate(ms = 30) { N && N.vibrate(ms); },
-    speak(text, lang = 'it-IT') {
+    speak(text, lang = 'en-US') {
       if (N) N.speak(String(text), lang);
       else if (window.speechSynthesis) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang }));
     },
@@ -111,23 +111,23 @@
       return new Promise(res => { const id = 's' + (++saveSeq); saving[id] = res; N.savePhotoAsync(folder, name, base64, description || '', id); });
     },
     sharePhoto(folder, name) { N && N.sharePhoto(folder, name); },
-    // Memoria
+    // Storage
     freeSpace() { return N && N.freeSpace ? JSON.parse(N.freeSpace()) : null; },
     storageInfo() { return N && N.storageInfo ? JSON.parse(N.storageInfo()) : null; },
     clearCache() { return new Promise(res => { if (!N || !N.clearCache) return res({ freed: 0 }); const off = r1.on('storage', e => { off(); res(e); }); N.clearCache(); }); },
     oldPhotos(days) { return N && N.oldPhotos ? JSON.parse(N.oldPhotos(days)) : { count: 0, bytes: 0 }; },
     deleteOldPhotos(days) { return N && N.deleteOldPhotos ? JSON.parse(N.deleteOldPhotos(days)) : { count: 0, bytes: 0 }; },
-    // Aggiorna via Wi-Fi (15 minutes, home network only)
+    // Update over Wi-Fi (15 minutes, home network only)
     wifiUpdateStatus() { return N && N.wifiUpdateStatus ? JSON.parse(N.wifiUpdateStatus()) : null; },
     wifiUpdateSetHome() { return !!(N && N.wifiUpdateSetHome && N.wifiUpdateSetHome()); },
-    wifiUpdateStart() { return N && N.wifiUpdateStart ? N.wifiUpdateStart() : 'non disponibile'; },
+    wifiUpdateStart() { return N && N.wifiUpdateStart ? N.wifiUpdateStart() : 'not available'; },
     wifiUpdateStop() { N && N.wifiUpdateStop && N.wifiUpdateStop(); },
     captureBack(on) { N && N.captureBack && N.captureBack(!!on); },
     captureButton(on) { N && N.captureButton && N.captureButton(!!on); },
     shareTargets() { return N && N.shareTargets ? JSON.parse(N.shareTargets()) : []; },
     sharePhotoTo(folder, name, pkg, cls) { N && N.sharePhotoTo(folder, name, pkg, cls); },
     // Wi-Fi download page for other devices: { url, qr } or { error }
-    startPhotoServer(folder) { return N ? JSON.parse(N.startPhotoServer(folder)) : { error: 'solo sull\'R1' }; },
+    startPhotoServer(folder) { return N ? JSON.parse(N.startPhotoServer(folder)) : { error: 'R1 only' }; },
     stopPhotoServer() { N && N.stopPhotoServer(); },
     photoServerState() { return N && N.photoServerState ? JSON.parse(N.photoServerState()) : { active: false }; },
     // { level: 0-100, charging: bool }
@@ -182,7 +182,7 @@ window.r1icon = function (name, size) {
 // const w = r1swipe(card, () => remove()); list.appendChild(w)   (needs ui.css)
 window.r1swipe = function (card, onDelete) {
   const wrap = document.createElement('div'); wrap.className = 'r1-sw';
-  const del = document.createElement('button'); del.className = 'r1-sw-del'; del.setAttribute('aria-label', 'cancella');
+  const del = document.createElement('button'); del.className = 'r1-sw-del'; del.setAttribute('aria-label', 'delete');
   del.innerHTML = '<i class="px" style="--px:url(https://appassets.androidplatform.net/assets/ui/icons/times.svg);--px-size:36px"></i>';
   wrap.append(del, card);
   const OPEN = 96;

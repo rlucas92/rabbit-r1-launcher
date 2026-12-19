@@ -7,25 +7,25 @@ the R1's scroll wheel, side button and rotating camera, with a UI designed in Fi
 > Unofficial hobby project. Not affiliated with, endorsed by or supported by Rabbit Inc.
 > Unlocking and flashing your R1 voids the warranty and can brick it. Read [Risks](#risks) first.
 
-| Home | Notifications | Menu | Power menu | Settings | Bussola |
+| Home | Notifications | Menu | Power menu | Settings | Compass |
 |---|---|---|---|---|---|
 | ![](docs/screens/home.png) | ![](docs/screens/notifications.png) | ![](docs/screens/menu.png) | ![](docs/screens/power-menu.png) | ![](docs/screens/settings.png) | ![](docs/screens/bussola.png) |
 
-| Settings: a group | Settings: Memoria |
+| Settings: a group | Settings: Storage |
 |---|---|
 | ![](docs/screens/settings-group.png) | ![](docs/screens/settings-memoria.png) |
 
 Camera, all 21 looks (order of the wheel; full table in [Camera looks](#camera-looks)):
 
-| Calda 400 | Diapositiva | Bianco e nero | Scaduta | Istantanea | Cinema notte | Estate 90 |
+| Warm 400 | Slide film | Black & white | Expired film | Instant | Night cinema | Summer '90 |
 |---|---|---|---|---|---|---|
 | ![](docs/screens/camera-calda-400.png) | ![](docs/screens/camera-diapositiva.png) | ![](docs/screens/camera-bianco-e-nero.png) | ![](docs/screens/camera-scaduta.png) | ![](docs/screens/camera-istantanea.png) | ![](docs/screens/camera-cinema-notte.png) | ![](docs/screens/camera-estate-90.png) |
 
-| Petrolio | Seppia | Cross | Notte 3200 | Giocattolo | Pastello | Pixel |
+| Teal & orange | Sepia print | Cross-processed | Pushed 3200 | Toy camera | Pastel | Pixel blocks |
 |---|---|---|---|---|---|---|
 | ![](docs/screens/camera-petrolio.png) | ![](docs/screens/camera-seppia.png) | ![](docs/screens/camera-cross.png) | ![](docs/screens/camera-notte-3200.png) | ![](docs/screens/camera-giocattolo.png) | ![](docs/screens/camera-pastello.png) | ![](docs/screens/camera-pixel.png) |
 
-| Pixel B/N | Palmare | Tubo catodico | Videocassetta | Termica | Fosfori verdi | 4 colori |
+| 1-bit dither | Handheld console | CRT | VHS | Thermal | Green phosphor | 4 colours |
 |---|---|---|---|---|---|---|
 | ![](docs/screens/camera-pixel-b-n.png) | ![](docs/screens/camera-palmare.png) | ![](docs/screens/camera-tubo-catodico.png) | ![](docs/screens/camera-videocassetta.png) | ![](docs/screens/camera-termica.png) | ![](docs/screens/camera-fosfori-verdi.png) | ![](docs/screens/camera-4-colori.png) |
 
@@ -33,8 +33,8 @@ Camera, all 21 looks (order of the wheel; full table in [Camera looks](#camera-l
 |---|---|---|
 | ![](docs/screens/iphone-gallery.png) | ![](docs/screens/iphone-viewer.png) | ![](docs/screens/iphone-select.png) |
 
-The UI is in Italian (the author's language); code and comments are in English.
 Screenshots use the built-in demo data, not real notifications.
+The screenshots show the original Italian labels; the app itself is now in English.
 
 ## Features
 
@@ -44,7 +44,7 @@ Screenshots use the built-in demo data, not real notifications.
   served from inside the APK (WebView + `WebViewAssetLoader`), with a JS bridge `window.r1`.
 - **Home**: clock, date, weather (Open-Meteo), battery and the latest notifications. The weather uses the
   device position (one low-power reading at most every 30 min, no GPS kept on); with no position, or if you
-  type a city in Settings → Meteo, it uses that city.
+  type a city in Settings → Weather, it uses that city.
 - **Notifications**: notifications from the supported apps (Gmail and ChatGPT) as cards in each app's
   colour, plus optional direct Gmail over IMAP with an app password (stored encrypted, on the R1 only).
   A new one arrives at the top of the home filled with its app colour for 4 s; in other apps a banner
@@ -57,8 +57,8 @@ Screenshots use the built-in demo data, not real notifications.
   two controls per look (horizontal and vertical swipe: grain, contrast, warmth, pixel size, threshold…),
   a random light leak for every shot on the expired-film looks, optional orange date stamp, instant shutter on the side button, quick consecutive shots
   (JPEG encoding runs in a worker). Photos carry the GPS position in their EXIF (see [Location](#location)).
-- **Rullino** (camera roll): grid by day, full view, share, delete. Photos are kept once, in
-  `Pictures/Rullino`, so Android's gallery sees them too. **Condividi** opens the launcher's own menu
+- **Camera roll**: grid by day, full view, share, delete. Photos are kept once, in
+  `Pictures/Rullino`, so Android's gallery sees them too. **Share** opens the launcher's own menu
   (wheel + side button or touch, back to close): Wi-Fi / iPhone, the apps that accept a photo with their
   icon, and Android's share sheet as a fallback.
 - **Wi-Fi share to iPhone/Mac**: a QR code opens a web gallery served by the R1 on the local network
@@ -74,7 +74,7 @@ Screenshots use the built-in demo data, not real notifications.
   Hold the side button, speak, release: the command runs through Home Assistant's preferred
   [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
   spoken on the R1. A press anywhere else opens it. See [Penguin Frog](#penguin-frog-home-assistant).
-- **Bussola** (compass): pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
+- **Compass**: pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
   from walking: the GPS course, or the line between two GPS fixes far enough apart for their error (about
   20 m in a straight line, best outdoors). Then the gyroscope holds it while you stand still and turn, shown
@@ -87,10 +87,10 @@ Screenshots use the built-in demo data, not real notifications.
 - **Native bottom menu** (swipe up from the bottom edge) and a **custom power menu**
   (power off / restart / sleep).
 - **Back gesture**: swipe from the left edge.
-- **Settings**, in groups with the path on top (back goes up one level): Schermo e suoni (brightness,
-  volume), Rete (Wi-Fi, Aggiorna via Wi-Fi), Posizione e meteo, Account e servizi (Gmail, Gemini),
-  **Memoria** (free space, what takes it, empty the cache, delete photos older than 1–12 months after a
-  confirm with Annulla preselected), Sistema (info, controls test, dev).
+- **Settings**, in groups with the path on top (back goes up one level): Screen and sound (brightness,
+  volume), Network (Wi-Fi, Update over Wi-Fi), Location and weather, Accounts and services (Gmail, Gemini),
+  **Storage** (free space, what takes it, empty the cache, delete photos older than 1–12 months after a
+  confirm with Cancel preselected), System (info, controls test, dev).
 - **Screen and battery**: screen off after 3 min idle on battery; always on while plugged in, at 100% until
   you change the brightness in Settings (that level then holds until the next time it is plugged in).
   The Camera closes itself after 3 min without use.
@@ -102,7 +102,7 @@ All 21 looks, in the order of the wheel. Swipe left/right and up/down on the pre
 controls of each look (the hint at the bottom of the screen names them). Looks with a light leak get a
 different random one (position, colour, size) for every photo.
 
-| # | Look | English | Type | ↔ swipe | ↕ swipe | Random light leak |
+| # | Italian name (screenshots) | Look | Type | ↔ swipe | ↕ swipe | Random light leak |
 |---|---|---|---|---|---|---|
 | 1 | Calda 400 | Warm 400 | film | warmth | contrast |  |
 | 2 | Diapositiva | Slide film | film | colour | contrast |  |
@@ -266,11 +266,11 @@ All scripts source `_adb.sh`, which uses the **USB cable**. You can pin a device
 `R1_SERIAL=…` or a `.r1_serial` file (git-ignored). If adb says "device not found":
 `adb kill-server; adb start-server`, and check the cable carries data (some only charge).
 
-**Updating without the cable: Settings → Rete → Aggiorna via Wi-Fi.** On this GSI adb asks for no
+**Updating without the cable: Settings → Network → Update over Wi-Fi.** On this GSI adb asks for no
 authorization (`ro.adb.secure=0`), so with wireless debugging on, anyone on the same Wi-Fi can get a
 root-capable shell. That's why the launcher turns it on only for **15 minutes** and only on the network
 you marked as home, and turns it off by itself when the time ends, when the Wi-Fi changes or drops, at
-every restart, or with **Spegni ora** (if it is turned on from Android's settings, the launcher turns it
+every restart, or with **Turn off now** (if it is turned on from Android's settings, the launcher turns it
 off). Then on the Mac `./wifi-update.sh [app ...]` finds the R1 on the network (mDNS), installs the latest
 build (and the mini-apps named), and disconnects. The other scripts also fall back to Wi-Fi while the
 window is open (`R1_WIFI=0` = cable only). The first install of this feature needs the cable, and the
@@ -362,16 +362,16 @@ apps/                                  mini-apps (camera, rullino, notifiche, im
 ## Location
 
 The GPS works on this GSI (indoors it found a fix in a few seconds). The launcher turns it on only while a
-page needs it, the Bussola and the Camera, and stops it when the page closes or the screen turns off: no
+page needs it, the Compass and the Camera, and stops it when the page closes or the screen turns off: no
 location use in the background. The weather uses a one-off, low-power reading instead.
 
-The Bussola gets its direction from the path you walk (about 20 m in a straight line, best outdoors:
+The Compass gets its direction from the path you walk (about 20 m in a straight line, best outdoors:
 indoors the GPS error is often as large as the steps you take) and holds it with the gyroscope.
 
 **Privacy: the position in photos is on by default.** Photos taken with the Camera save where they were taken
 (GPS latitude, longitude and altitude in the EXIF, only from a fix less than 2 minutes old). Photos you share
 from the R1 (Wi-Fi gallery, save to iPhone Photos) keep that position. Turn it off in
-**Settings → Posizione nelle foto**.
+**Settings → Location in photos**.
 
 ## Risks
 

@@ -1,7 +1,7 @@
 {
-  "name": "Bussola",
+  "name": "Compass",
   "icon": "🧭",
-  "description": "Direzione, coordinate e satelliti · rotella: cambia vista",
+  "description": "Heading, coordinates and satellites · wheel: change view",
   "pixel": "location-pin",
   "order": 6
 }

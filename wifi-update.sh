@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the latest launcher build on the R1 over Wi-Fi, without the cable.
-# On the R1 first: Settings → Aggiorna via Wi-Fi → Accendi per 15 minuti (home network only).
+# On the R1 first: Settings → Network → Update over Wi-Fi → Turn on for 15 minutes (home network only).
 # Usage: ./wifi-update.sh [IP:PORT] [app ...]
 #   IP:PORT  the address shown on the R1 (optional: otherwise the last one, or found on the network)
 #   app ...  mini-apps to send too (folders in apps/), e.g. ./wifi-update.sh impostazioni rullino
@@ -16,4 +16,4 @@ case "$ANDROID_SERIAL" in
 esac
 ./build-install.sh
 for a in "$@"; do ./push-app.sh "$a"; done
-case "$ANDROID_SERIAL" in *:*|*_adb-tls-connect*) adb disconnect "$ANDROID_SERIAL" >/dev/null 2>&1 || true; echo "✓ scollegato dal Wi-Fi";; esac
+case "$ANDROID_SERIAL" in *:*|*_adb-tls-connect*) adb disconnect "$ANDROID_SERIAL" >/dev/null 2>&1 || true; echo "✓ disconnected from Wi-Fi";; esac

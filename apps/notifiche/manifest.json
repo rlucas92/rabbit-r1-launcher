@@ -1,6 +1,6 @@
 {
-  "name": "Notifiche",
+  "name": "Notifications",
   "icon": "🔔",
-  "description": "Gmail, ChatGPT e le altre app",
+  "description": "Gmail, ChatGPT and other apps",
   "pixel": "bell"
 }

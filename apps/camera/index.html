@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -66,7 +66,7 @@
 <video id="v" autoplay playsinline muted style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <div id="frame"></div>
 <div id="date"></div>
-<div id="top"><span id="preset"></span><span id="datebtn">DATA</span></div>
+<div id="top"><span id="preset"></span><span id="datebtn">DATE</span></div>
 <div id="bottom"></div>
 <img id="last" alt="">
 <div id="lastHit"></div>
@@ -82,54 +82,54 @@
 // vig: vignette · hal: halation (red glow around lights) · bw: black & white · leak: light leak
 // date: orange date stamp · instant: white frame
 const PRESETS = [
-  { name: 'Calda 400', desc: 'negativo morbido, pelle calda',
+  { name: 'Warm 400', desc: 'soft negative, warm skin',
     exp: .1, con: .92, sat: .92, temp: .55, tint: .05, fade: .05, sh: [-.02, .02, .03], hi: [.06, .03, -.03],
-    grain: .07, gsize: 1.4, vig: .35, hal: .15, bw: 0, leak: 0 , p: { label: 'calore', key: 'temp' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Diapositiva', desc: 'colori accesi, neri profondi',
+    grain: .07, gsize: 1.4, vig: .35, hal: .15, bw: 0, leak: 0 , p: { label: 'warmth', key: 'temp' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Slide film', desc: 'vivid colours, deep blacks',
     exp: 0, con: 1.28, sat: 1.35, temp: -.1, tint: 0, fade: 0, sh: [-.03, -.01, .04], hi: [.02, .02, 0],
-    grain: .04, gsize: 1.1, vig: .45, hal: .05, bw: 0, leak: 0 , p: { label: 'colore', key: 'sat' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Bianco e nero', desc: 'contrasto forte, grana grossa',
+    grain: .04, gsize: 1.1, vig: .45, hal: .05, bw: 0, leak: 0 , p: { label: 'colour', key: 'sat' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Black & white', desc: 'strong contrast, coarse grain',
     exp: .05, con: 1.35, sat: 0, temp: 0, tint: 0, fade: .03, sh: [0, 0, 0], hi: [0, 0, 0],
-    grain: .16, gsize: 1.9, vig: .5, hal: 0, bw: 1, leak: 0 , p: { label: 'grana', key: 'grain' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Scaduta', desc: 'pellicola dimenticata in un cassetto',
+    grain: .16, gsize: 1.9, vig: .5, hal: 0, bw: 1, leak: 0 , p: { label: 'grain', key: 'grain' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Expired film', desc: 'film forgotten in a drawer',
     exp: .2, con: .82, sat: .75, temp: .25, tint: .35, fade: .13, sh: [.0, .05, .06], hi: [.09, .0, .04],
-    grain: .12, gsize: 1.7, vig: .55, hal: .1, bw: 0, leak: .55 , p: { label: 'luce', key: 'leak' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Istantanea', desc: 'cornice bianca, toni crema',
+    grain: .12, gsize: 1.7, vig: .55, hal: .1, bw: 0, leak: .55 , p: { label: 'light leak', key: 'leak' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Instant', desc: 'white frame, cream tones',
     exp: .15, con: .88, sat: .85, temp: .3, tint: -.1, fade: .09, sh: [-.03, .03, .05], hi: [.07, .05, 0],
-    grain: .05, gsize: 1.2, vig: .4, hal: .08, bw: 0, leak: 0, instant: 1 , p: { label: 'calore', key: 'temp' }, q: { label: 'luce', key: 'exp' } },
-  { name: 'Cinema notte', desc: 'luci fredde, aloni rossi',
+    grain: .05, gsize: 1.2, vig: .4, hal: .08, bw: 0, leak: 0, instant: 1 , p: { label: 'warmth', key: 'temp' }, q: { label: 'exposure', key: 'exp' } },
+  { name: 'Night cinema', desc: 'cold lights, red halos',
     exp: .1, con: 1.1, sat: 1.05, temp: -.6, tint: -.05, fade: .04, sh: [-.03, .01, .06], hi: [.05, .01, -.02],
-    grain: .08, gsize: 1.5, vig: .5, hal: .75, bw: 0, leak: 0 , p: { label: 'aloni', key: 'hal' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Estate 90', desc: 'compatta usa e getta, data arancione',
+    grain: .08, gsize: 1.5, vig: .5, hal: .75, bw: 0, leak: 0 , p: { label: 'halation', key: 'hal' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Summer \'90', desc: 'disposable camera, orange date',
     exp: .2, con: 1.08, sat: 1.2, temp: .45, tint: .05, fade: .06, sh: [.0, .02, .03], hi: [.06, .03, -.04],
-    grain: .09, gsize: 1.5, vig: .6, hal: .2, bw: 0, leak: .25 , p: { label: 'luce', key: 'leak' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Petrolio', desc: 'ombre blu-verdi, pelle arancio',
+    grain: .09, gsize: 1.5, vig: .6, hal: .2, bw: 0, leak: .25 , p: { label: 'light leak', key: 'leak' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Teal & orange', desc: 'teal shadows, orange skin',
     exp: .05, con: 1.15, sat: 1.1, temp: .1, tint: 0, fade: .03, sh: [-.06, .02, .07], hi: [.09, .03, -.07],
-    grain: .05, gsize: 1.2, vig: .4, hal: .15, bw: 0, leak: 0 , p: { label: 'calore', key: 'temp' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Seppia', desc: 'vecchia stampa ingiallita',
+    grain: .05, gsize: 1.2, vig: .4, hal: .15, bw: 0, leak: 0 , p: { label: 'warmth', key: 'temp' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Sepia print', desc: 'old yellowed print',
     exp: .1, con: 1.05, sat: 0, temp: 0, tint: 0, fade: .1, sh: [.05, .02, -.03], hi: [.1, .05, -.06],
-    grain: .1, gsize: 1.6, vig: .6, hal: 0, bw: 1, leak: 0 , p: { label: 'grana', key: 'grain' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Cross', desc: 'colori sballati, verdi e gialli',
+    grain: .1, gsize: 1.6, vig: .6, hal: 0, bw: 1, leak: 0 , p: { label: 'grain', key: 'grain' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Cross-processed', desc: 'off colours, greens and yellows',
     exp: .1, con: 1.3, sat: 1.3, temp: .2, tint: -.6, fade: .02, sh: [-.02, .04, .09], hi: [.1, .09, -.1],
-    grain: .07, gsize: 1.4, vig: .5, hal: .1, bw: 0, leak: 0 , p: { label: 'colore', key: 'sat' }, q: { label: 'contrasto', key: 'con' } },
-  { name: 'Notte 3200', desc: 'pellicola tirata, tanta grana',
+    grain: .07, gsize: 1.4, vig: .5, hal: .1, bw: 0, leak: 0 , p: { label: 'colour', key: 'sat' }, q: { label: 'contrast', key: 'con' } },
+  { name: 'Pushed 3200', desc: 'pushed film, lots of grain',
     exp: .35, con: 1.22, sat: .8, temp: -.1, tint: 0, fade: .06, sh: [0, .01, .03], hi: [.03, .02, 0],
-    grain: .24, gsize: 2.2, vig: .55, hal: .35, bw: 0, leak: 0 , p: { label: 'grana', key: 'grain' }, q: { label: 'luce', key: 'exp' } },
-  { name: 'Giocattolo', desc: 'plastica, angoli neri, colori forti',
+    grain: .24, gsize: 2.2, vig: .55, hal: .35, bw: 0, leak: 0 , p: { label: 'grain', key: 'grain' }, q: { label: 'exposure', key: 'exp' } },
+  { name: 'Toy camera', desc: 'plastic, black corners, bold colours',
     exp: .15, con: 1.25, sat: 1.45, temp: .15, tint: .1, fade: .02, sh: [-.02, 0, .05], hi: [.06, .05, -.03],
-    grain: .08, gsize: 1.5, vig: 1.15, hal: .1, bw: 0, leak: .3 , p: { label: 'luce', key: 'leak' }, q: { label: 'angoli', key: 'vig' } },
-  { name: 'Pastello', desc: 'chiaro, morbido, slavato',
+    grain: .08, gsize: 1.5, vig: 1.15, hal: .1, bw: 0, leak: .3 , p: { label: 'light leak', key: 'leak' }, q: { label: 'vignette', key: 'vig' } },
+  { name: 'Pastel', desc: 'light, soft, washed out',
     exp: .35, con: .75, sat: .7, temp: .1, tint: .15, fade: .16, sh: [.03, .04, .06], hi: [.05, .03, .02],
-    grain: .04, gsize: 1.2, vig: .25, hal: .05, bw: 0, leak: 0 , p: { label: 'slavato', key: 'fade' }, q: { label: 'luce', key: 'exp' } },
+    grain: .04, gsize: 1.2, vig: .25, hal: .05, bw: 0, leak: 0 , p: { label: 'fade', key: 'fade' }, q: { label: 'exposure', key: 'exp' } },
   // ── retro tech (mode > 0: own shader path). p = horizontal swipe, q = vertical swipe
-  { name: 'Pixel', desc: 'blocchi di colore', mode: 1, p: { label: 'pixel', min: 4, max: 40, step: 4, def: 12 }, q: { label: 'colori', min: 2, max: 8, step: 1, def: 6 } },
-  { name: 'Pixel B/N', desc: '1 bit, retinato', mode: 2, p: { label: 'pixel', min: 2, max: 24, step: 2, def: 6 }, q: { label: 'soglia', min: -5, max: 5, step: 1, def: 0 } },
-  { name: 'Palmare', desc: '4 toni di verde', mode: 3, p: { label: 'pixel', min: 3, max: 24, step: 3, def: 6 }, q: { label: 'soglia', min: -5, max: 5, step: 1, def: 0 } },
-  { name: 'Tubo catodico', desc: 'righe e fosfori RGB', mode: 4, p: { label: 'righe', min: 2, max: 8, step: 1, def: 3 }, q: { label: 'curvatura', min: 0, max: 6, step: 1, def: 3 } },
-  { name: 'Videocassetta', desc: 'colori che sbavano, rumore', mode: 5, p: { label: 'sbavatura', min: 0, max: 5, step: 1, def: 2 }, q: { label: 'rumore', min: 0, max: 6, step: 1, def: 3 } },
-  { name: 'Termica', desc: 'falsi colori del calore', mode: 6, p: { label: 'soglia', min: 0, max: 5, step: 1, def: 1 }, q: { label: 'contrasto', min: -3, max: 5, step: 1, def: 0 } },
-  { name: 'Fosfori verdi', desc: 'vecchio monitor monocromatico', mode: 7, p: { label: 'righe', min: 2, max: 8, step: 1, def: 3 }, q: { label: 'contrasto', min: 0, max: 8, step: 1, def: 3 } },
-  { name: '4 colori', desc: 'nero, ciano, magenta, bianco', mode: 8, p: { label: 'pixel', min: 3, max: 24, step: 3, def: 6 }, q: { label: 'soglia', min: -5, max: 5, step: 1, def: 0 } },
+  { name: 'Pixel blocks', desc: 'blocks of colour', mode: 1, p: { label: 'pixel', min: 4, max: 40, step: 4, def: 12 }, q: { label: 'colours', min: 2, max: 8, step: 1, def: 6 } },
+  { name: '1-bit dither', desc: '1 bit, dithered', mode: 2, p: { label: 'pixel', min: 2, max: 24, step: 2, def: 6 }, q: { label: 'threshold', min: -5, max: 5, step: 1, def: 0 } },
+  { name: 'Handheld console', desc: '4 shades of green', mode: 3, p: { label: 'pixel', min: 3, max: 24, step: 3, def: 6 }, q: { label: 'threshold', min: -5, max: 5, step: 1, def: 0 } },
+  { name: 'CRT', desc: 'scanlines and RGB phosphors', mode: 4, p: { label: 'scanlines', min: 2, max: 8, step: 1, def: 3 }, q: { label: 'curvature', min: 0, max: 6, step: 1, def: 3 } },
+  { name: 'VHS', desc: 'bleeding colours, noise', mode: 5, p: { label: 'colour bleed', min: 0, max: 5, step: 1, def: 2 }, q: { label: 'noise', min: 0, max: 6, step: 1, def: 3 } },
+  { name: 'Thermal', desc: 'false-colour heat', mode: 6, p: { label: 'threshold', min: 0, max: 5, step: 1, def: 1 }, q: { label: 'contrast', min: -3, max: 5, step: 1, def: 0 } },
+  { name: 'Green phosphor', desc: 'old monochrome monitor', mode: 7, p: { label: 'scanlines', min: 2, max: 8, step: 1, def: 3 }, q: { label: 'contrast', min: 0, max: 8, step: 1, def: 3 } },
+  { name: '4 colours', desc: 'black, cyan, magenta, white', mode: 8, p: { label: 'pixel', min: 3, max: 24, step: 3, def: 6 }, q: { label: 'threshold', min: -5, max: 5, step: 1, def: 0 } },
 ];
 const NEUTRAL = { exp: 0, con: 1, sat: 1, temp: 0, tint: 0, fade: 0, sh: [0, 0, 0], hi: [0, 0, 0],
   grain: 0, gsize: 1, vig: 0, hal: 0, bw: 0, leak: 0, mode: 0 };
@@ -369,10 +369,10 @@ async function startCam(isRetry) {
     if (v.readyState < 2 && !retried) {
       retried = true; busy = false; await sleep(800); return startCam(true);
     }
-    if (v.readyState < 2) throw new Error('nessuna immagine dalla camera. Esci e rientra nell\'app.');
+    if (v.readyState < 2) throw new Error('no image from the camera. Leave and reopen the app.');
     $('err').style.display = 'none';
   } catch (e) {
-    $('err').style.display = 'grid'; $('err').textContent = 'Camera non disponibile: ' + e.message;
+    $('err').style.display = 'grid'; $('err').textContent = 'Camera not available: ' + e.message;
   } finally {
     busy = false; lastFrame = performance.now();
     if (again && !paused) { again = false; startCam(); }
@@ -380,7 +380,7 @@ async function startCam(isRetry) {
 }
 // screen off / app hidden: release the camera; screen on: reopen it right away
 let paused = false, again = false, wakeAt = 0, lastFrame = 0, lastTime = -1;
-// position for the photos' EXIF: the GPS is on only while the camera is (setting "Posizione nelle foto")
+// position for the photos' EXIF: the GPS is on only while the camera is (setting "Location in photos")
 function geo(on) { if (on && r1.geoPhotos()) r1.locStart(); else r1.locStop(); }
 function pauseCam() {
   paused = true; again = false; geo(false);
@@ -516,7 +516,7 @@ async function shoot() {
     }
     T.push('captured ' + ms());
   } catch (e) {
-    showBig('errore', e.message); out = null;
+    showBig('error', e.message); out = null;
   } finally {
     canvas.width = 480; canvas.height = 640;      // viewfinder back at once
     rollLight();                                  // next photo: a different light
@@ -524,7 +524,7 @@ async function shoot() {
   }
   if (!out) return;
   const shot = { name: `IMG_${Date.now()}.jpg`, t: Date.now(), cancelled: false, saved: false };
-  const desc = `Pellicola: ${P.name}${isFront() ? ' · camera verso di te' : ''}`;
+  const desc = `Film: ${P.name}${isFront() ? ' · front camera' : ''}`;
   lastShot = shot; pending++;
   try {
     const b64 = await encodeJpeg(out, .9);
@@ -532,13 +532,13 @@ async function shoot() {
     if (shot.cancelled) return;
     const path = await r1.savePhotoAsync(FOLDER, shot.name, b64, desc);
     T.push('saved ' + ms());
-    if (!path) throw new Error('salvataggio non riuscito');
+    if (!path) throw new Error('saving failed');
     shot.saved = true;
     if (shot.cancelled) { r1.deletePhoto(FOLDER, shot.name); return; }
     advanceSound(); setTimeout(() => r1.vibrate(15), 300);
     ui();
   } catch (e) {
-    showBig('errore', e.message);
+    showBig('error', e.message);
   } finally {
     pending--; out.width = out.height = 0;
     console.log('SHOT ' + w + 'x' + h + ' ' + T.join(' ') + (shot.cancelled ? ' (cancelled)' : ''));
@@ -565,7 +565,7 @@ function flipCam() {
   startCam();
 }
 r1.on('button', e => { if (e.type === 'press') shoot(); else if (e.type === 'cancel') cancelLastShot(); });
-$('datebtn').onclick = () => { film.date = !film.date; saveFilm(); ui(); r1.vibrate(15); showBig(film.date ? 'data sì' : 'data no', ''); };
+$('datebtn').onclick = () => { film.date = !film.date; saveFilm(); ui(); r1.vibrate(15); showBig(film.date ? 'date on' : 'date off', ''); };
 $('last').onclick = $('lastHit').onclick = () => r1.open('rullino');
 $('flip').appendChild(r1icon('refresh', 36));
 $('flip').onclick = () => flipCam();
@@ -573,7 +573,7 @@ $('flip').onclick = () => flipCam();
 // swipes change the look's two controls: horizontal = p (right = more), vertical = q (up = more)
 function changeParam(steps, w = 'p') {
   const P = PRESETS[film.preset], c = P[w];
-  if (!c) { showBig(P.name, 'nessuna regolazione in questa direzione'); return; }
+  if (!c) { showBig(P.name, 'no adjustment in this direction'); return; }
   const v0 = ctlOf(P, w), v1 = Math.max(c.min, Math.min(c.max, v0 + steps * c.step));
   (w === 'p' ? film.params : film.params2)[P.name] = v1; saveFilm(); r1.vibrate(v1 === v0 ? 40 : 10);
   showBig(`${c.label} ${c.key && v1 > 0 ? '+' : ''}${v1}`, P.name);

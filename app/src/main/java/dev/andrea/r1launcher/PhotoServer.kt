@@ -40,17 +40,17 @@ import javax.net.ssl.SSLSocket
 import javax.security.auth.x500.X500Principal
 
 /**
- * "Share mode" of Rullino: a small web page on the Wi-Fi network to look at the photos from an
+ * "Share mode" of the Camera roll: a small web page on the Wi-Fi network to look at the photos from an
  * iPhone or a Mac and download them.
  *
  * - The link (token) and the ports are stored, so the same QR / bookmark works in every tab,
  *   every browser and after a restart. Every URL needs the token; nothing is reachable from the
  *   internet (it only listens on the local network, there is no port forwarding).
  * - It stays on while the screen is off (a foreground service holds a wake lock and a Wi-Fi lock)
- *   until it is switched off in Rullino, or after IDLE_MS without requests.
+ *   until it is switched off in the Camera roll, or after IDLE_MS without requests.
  * - Two ports: http (what the QR opens) and https with a certificate from the R1's own small CA
  *   (see Tls). Once the iPhone trusts that CA the https page is a secure page, where the share
- *   sheet works, so the photos go straight into the Photos app ("Salva N immagini").
+ *   sheet works, so the photos go straight into the Photos app ("Save N Images").
  */
 object PhotoShare {
     const val IDLE_MS = 30 * 60 * 1000L
@@ -70,7 +70,7 @@ object PhotoShare {
     /** Starts (or keeps) the servers for [dir]; returns { url, secureUrl } or { error }. */
     @Synchronized fun start(ctx: Context, dir: File): JSONObject {
         val app = ctx.applicationContext
-        val ip = wifiIp() ?: return JSONObject().put("error", "L'R1 non è connesso al Wi-Fi")
+        val ip = wifiIp() ?: return JSONObject().put("error", "R1 is not on Wi-Fi")
         val token = token(app)
         val p = prefs(app)
         if (http?.dir != dir) {
@@ -142,9 +142,9 @@ class PhotoShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("share", "Rullino Wi-Fi", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel("share", "Camera roll Wi-Fi", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "share").setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Rullino sul Wi-Fi").setContentText("Le foto sono visibili sulla rete locale").setOngoing(true).build()
+            .setContentTitle("Camera roll on Wi-Fi").setContentText("Photos are visible on the local network").setOngoing(true).build()
         startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         if (wake == null) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "r1launcher:photoshare").apply { acquire() }
@@ -190,7 +190,7 @@ object Tls {
         val f = File(dir(ctx), "ca.p12")
         load(f)?.let { ks -> return (ks.getKey("k", PASS) as PrivateKey) to (ks.getCertificate("k") as X509Certificate) }
         val kp = rsa(); val now = System.currentTimeMillis()
-        val name = org.bouncycastle.asn1.x500.X500Name("CN=R1 Rullino (casa), O=R1")
+        val name = org.bouncycastle.asn1.x500.X500Name("CN=R1 Camera roll (home), O=R1")
         val b = org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(name, serial(), Date(now - 86_400_000L),
             Date(now + 86_400_000L * 3650), name, kp.public)
             .addExtension(org.bouncycastle.asn1.x509.Extension.basicConstraints, true, org.bouncycastle.asn1.x509.BasicConstraints(0))
@@ -337,7 +337,7 @@ class PhotoServer(private val ctx: Context, val dir: File, private val token: St
     }
 
     private fun notFound(out: OutputStream, req: Req) = send(out, req, "404 Not Found", "text/html; charset=utf-8",
-        errorPage("Link non valido", "Questo link non è (più) valido.<br>Sull'R1 apri <b>Rullino → Wi-Fi</b> e inquadra di nuovo il QR.").toByteArray(),
+        errorPage("Invalid link", "This link is no longer valid.<br>On the R1 open <b>Camera roll → Wi-Fi</b> and scan the QR again.").toByteArray(),
         listOf("Cache-Control: no-store"))
 
     private fun asset(path: String): ByteArray? = runCatching { ctx.assets.open(path).use { it.readBytes() } }.getOrNull()
@@ -375,8 +375,8 @@ class PhotoServer(private val ctx: Context, val dir: File, private val token: St
             rest.size == 2 && (rest[0] == "p" || rest[0] == "d") ->
                 photo(rest[1])?.let { sendFile(out, req, it, rest[0] == "d", it.name) } ?: notFound(out, req)
             rest == listOf("zip") -> sendZip(out, req)
-            rest == listOf("R1-certificato.crt") -> send(out, req, "200 OK", "application/x-x509-ca-cert", Tls.caDer(ctx),
-                listOf("Content-Disposition: attachment; filename=\"R1-certificato.crt\"", "Cache-Control: no-store"))
+            rest == listOf("R1-certificate.crt") -> send(out, req, "200 OK", "application/x-x509-ca-cert", Tls.caDer(ctx),
+                listOf("Content-Disposition: attachment; filename=\"R1-certificate.crt\"", "Cache-Control: no-store"))
             else -> notFound(out, req)
         }
     }
@@ -416,7 +416,7 @@ class PhotoServer(private val ctx: Context, val dir: File, private val token: St
         if (files.isEmpty()) return notFound(out, req)
         val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date())
         head(out, req, "200 OK", "application/zip", null,
-            listOf("Content-Disposition: attachment; filename=\"R1-foto-$day.zip\"", "Cache-Control: no-store"))
+            listOf("Content-Disposition: attachment; filename=\"R1-photos-$day.zip\"", "Cache-Control: no-store"))
         if (req.head) return false
         val z = ZipOutputStream(object : FilterOutputStream(out) {
             override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len) }
@@ -453,8 +453,8 @@ class PhotoServer(private val ctx: Context, val dir: File, private val token: St
         t
     }
 
-    private fun errorPage(title: String, msg: String) = """<!doctype html><html lang=it><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Rullino · R1</title><style>
+    private fun errorPage(title: String, msg: String) = """<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Camera roll · R1</title><style>
 @font-face{font-family:P;src:url(/_/f/PressStart2P-Regular.ttf)}@font-face{font-family:V;src:url(/_/f/VT323-Regular.ttf)}
 body{margin:0;background:#000;color:#fff;font:24px/1.15 V,monospace;padding:40px 24px;-webkit-font-smoothing:none}
 h1{font:16px/1.5 P,monospace;color:#00a1ff;margin:0 0 20px}b{color:#00a1ff;font-weight:normal}</style></head>

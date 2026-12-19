@@ -14,12 +14,12 @@ import android.util.Log
 import org.json.JSONObject
 
 /**
- * "Aggiorna via Wi-Fi": Android's wireless debugging, on for 15 minutes at most and only on the home
+ * "Update over Wi-Fi": Android's wireless debugging, on for 15 minutes at most and only on the home
  * Wi-Fi, so the Mac can install a new build without the cable.
  *
  * On this GSI adb asks for no authorization (ro.adb.secure=0): anyone on the same network could
  * connect while it is on. So the time limit is the protection, and it goes off by itself when:
- * the 15 minutes end, the Wi-Fi changes or drops, the R1 restarts, or "Spegni ora" is pressed.
+ * the 15 minutes end, the Wi-Fi changes or drops, the R1 restarts, or "Power off now" is pressed.
  * Needs WRITE_SECURE_SETTINGS (granted once over USB by kiosk.sh) and the location permission (to
  * read the network name).
  */
@@ -29,7 +29,7 @@ object WifiDebug {
     private val main = Handler(Looper.getMainLooper())
     private var watching: ConnectivityManager.NetworkCallback? = null
     private var app: Context? = null
-    private val timeUp = Runnable { app?.let { stop(it, "15 minuti finiti") } }
+    private val timeUp = Runnable { app?.let { stop(it, "15 minutes up") } }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("wifidebug", Context.MODE_PRIVATE)
     private fun bootCount(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -71,10 +71,10 @@ object WifiDebug {
 
     /** Turns it on for 15 minutes. Returns an error message, or null when it is on. */
     fun start(ctx: Context): String? {
-        if (!canWrite(ctx)) return "Manca un permesso: collega il cavo una volta e lancia kiosk.sh dal Mac."
+        if (!canWrite(ctx)) return "Missing permission: plug in the cable once and run kiosk.sh from the Mac."
         val home = prefs(ctx).getString("home", "") ?: ""
-        val now = ssid(ctx) ?: return "Non vedo il nome della rete Wi-Fi (Wi-Fi spento o posizione disattivata)."
-        if (home.isEmpty() || now != home) return "Funziona solo sulla rete di casa."
+        val now = ssid(ctx) ?: return "Can't see the Wi-Fi name (Wi-Fi off or location off)."
+        if (home.isEmpty() || now != home) return "Works only on the home network."
         val until = System.currentTimeMillis() + WINDOW_MS
         prefs(ctx).edit().putLong("until", until).putInt("boot", bootCount(ctx)).apply()
         Settings.Global.putInt(ctx.contentResolver, KEY, 1)
@@ -96,13 +96,13 @@ object WifiDebug {
 
     /** At launch, after a restart, on each resume: anything not allowed any more goes off. */
     fun check(ctx: Context) {
-        if (!isOn(ctx)) { if (watching != null) stop(ctx, "già spento"); return }
+        if (!isOn(ctx)) { if (watching != null) stop(ctx, "already off"); return }
         val p = prefs(ctx); val until = p.getLong("until", 0)
         when {
-            until == 0L -> stop(ctx, "acceso fuori dal launcher")      // also turned on by hand in Android's settings
-            System.currentTimeMillis() >= until -> stop(ctx, "15 minuti finiti")
-            p.getInt("boot", -2) != bootCount(ctx) -> stop(ctx, "R1 riavviato")
-            ssid(ctx).let { it == null || it != p.getString("home", "") } -> stop(ctx, "rete cambiata")
+            until == 0L -> stop(ctx, "turned on outside the launcher")      // also turned on by hand in Android's settings
+            System.currentTimeMillis() >= until -> stop(ctx, "15 minutes up")
+            p.getInt("boot", -2) != bootCount(ctx) -> stop(ctx, "R1 restarted")
+            ssid(ctx).let { it == null || it != p.getString("home", "") } -> stop(ctx, "network changed")
             else -> arm(ctx, until)
         }
     }
@@ -133,6 +133,6 @@ object WifiDebug {
 /** The 15-minute alarm, and the R1 starting up: wireless debugging is always off after a restart. */
 class WifiDebugReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) WifiDebug.stop(c, "R1 riavviato") else WifiDebug.check(c)
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) WifiDebug.stop(c, "R1 restarted") else WifiDebug.check(c)
     }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Test controlli",
+  "name": "Control test",
   "icon": "🎛️",
-  "description": "Prova rotella, tasto, inclinazione e altoparlante",
+  "description": "Try the wheel, button, tilt and speaker",
   "kind": "setting",
   "pixel": "robot"
 }

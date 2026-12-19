@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Rullino · R1</title>
+<title>Camera roll · R1</title>
 <link rel="preload" href="/_/f/PressStart2P-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/_/f/VT323-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <style>
@@ -92,37 +92,37 @@ body.sel #bar .nosel-only { display: none; }
 </style>
 </head>
 <body>
-<header><h1>Rullino</h1><span id="count"></span>
-  <button id="selBtn" class="btn">seleziona</button></header>
+<header><h1>Camera roll</h1><span id="count"></span>
+  <button id="selBtn" class="btn">select</button></header>
 <main id="main"></main>
 
 <div id="bar">
-  <span class="grow nosel-only" id="tip">tocca una foto per aprirla</span>
-  <button class="btn nosel-only" id="zipAll"><i class="px" style="--i:url(/_/i/archive.svg)"></i>tutte</button>
-  <span class="grow sel-only" id="nsel">0 selezionate</span>
-  <button class="btn sel-only" id="allBtn">tutte</button>
-  <button class="btn primary sel-only" id="saveBtn" disabled><i class="px" style="--i:url(/_/i/download.svg)"></i>salva</button>
+  <span class="grow nosel-only" id="tip">tap a photo to open it</span>
+  <button class="btn nosel-only" id="zipAll"><i class="px" style="--i:url(/_/i/archive.svg)"></i>all</button>
+  <span class="grow sel-only" id="nsel">0 selected</span>
+  <button class="btn sel-only" id="allBtn">all</button>
+  <button class="btn primary sel-only" id="saveBtn" disabled><i class="px" style="--i:url(/_/i/download.svg)"></i>save</button>
 </div>
 
 <div id="view">
   <div id="track"></div>
   <div id="vtop">
-    <button class="ibtn" id="vclose" aria-label="chiudi"><i class="px" style="--i:url(/_/i/times.svg)"></i></button>
+    <button class="ibtn" id="vclose" aria-label="close"><i class="px" style="--i:url(/_/i/times.svg)"></i></button>
     <div class="grow"><div id="vpos"></div><div id="vwhen"></div></div>
     <span style="width:48px"></span>
   </div>
   <div id="vbot">
-    <button class="ibtn" id="vprev" aria-label="precedente"><i class="px" style="--i:url(/_/i/arrow-left.svg)"></i></button>
-    <button class="btn primary" id="vdl"><i class="px" style="--i:url(/_/i/download.svg)"></i><span id="vdlt">scarica</span></button>
-    <button class="ibtn" id="vnext" aria-label="successiva"><i class="px" style="--i:url(/_/i/arrow-right.svg)"></i></button>
+    <button class="ibtn" id="vprev" aria-label="previous"><i class="px" style="--i:url(/_/i/arrow-left.svg)"></i></button>
+    <button class="btn primary" id="vdl"><i class="px" style="--i:url(/_/i/download.svg)"></i><span id="vdlt">download</span></button>
+    <button class="ibtn" id="vnext" aria-label="next"><i class="px" style="--i:url(/_/i/arrow-right.svg)"></i></button>
   </div>
 </div>
 
 <div id="sheet"><div class="box" id="sbox"></div></div>
 <div id="toast"></div>
-<div id="off"><h1>R1 offline</h1><p>L'R1 non sta condividendo le foto in questo momento.</p>
-  <p style="color:var(--dim)">Sull'R1 apri <span style="color:var(--accent)">Rullino → Wi-Fi</span>, poi ricarica questa pagina.</p>
-  <p><button class="btn" onclick="location.reload()"><i class="px" style="--i:url(/_/i/refresh.svg)"></i>ricarica</button></p></div>
+<div id="off"><h1>R1 offline</h1><p>The R1 is not sharing photos right now.</p>
+  <p style="color:var(--dim)">On the R1 open <span style="color:var(--accent)">Camera roll → Wi-Fi</span>, then reload this page.</p>
+  <p><button class="btn" onclick="location.reload()"><i class="px" style="--i:url(/_/i/refresh.svg)"></i>reload</button></p></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -138,11 +138,11 @@ function toast(t, ms = 2500) { const e = $('toast'); e.textContent = t; e.classL
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
 const dayName = t => {
   const d = new Date(t), today = new Date(), y = new Date(Date.now() - 864e5);
-  if (dayKey(t) === dayKey(+today)) return 'oggi';
-  if (dayKey(t) === dayKey(+y)) return 'ieri';
-  return d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  if (dayKey(t) === dayKey(+today)) return 'today';
+  if (dayKey(t) === dayKey(+y)) return 'yesterday';
+  return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 };
-const when = t => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = t => new Date(t).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 async function load() {
   let r;
@@ -164,16 +164,16 @@ setInterval(() => { if (!document.hidden) fetch(BASE + 'api/ping', { cache: 'no-
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
 function render() {
-  $('count').textContent = photos.length ? photos.length + ' foto' : '';
+  $('count').textContent = photos.length ? photos.length + (photos.length === 1 ? ' photo' : ' photos') : '';
   const main = $('main'); main.innerHTML = '';
-  if (!photos.length) { main.innerHTML = '<div class="empty">Nessuna foto nel rullino.</div>'; return; }
+  if (!photos.length) { main.innerHTML = '<div class="empty">No photos in the camera roll.</div>'; return; }
   let grid, key;
   photos.forEach((p, i) => {
     const k = dayKey(p.t);
     if (k !== key) {
       key = k;
       const h = document.createElement('div'); h.className = 'day';
-      h.innerHTML = '<h2></h2><button>seleziona giorno</button>';
+      h.innerHTML = '<h2></h2><button>select day</button>';
       h.querySelector('h2').textContent = dayName(p.t);
       const kk = k;
       h.querySelector('button').onclick = () => {
@@ -199,15 +199,15 @@ function render() {
 // ---------- select mode ----------
 function setSel(on) {
   document.body.classList.toggle('sel', on);
-  $('selBtn').textContent = on ? 'fine' : 'seleziona';
+  $('selBtn').textContent = on ? 'done' : 'select';
   if (!on) chosen.clear();
   paintSel();
 }
 function paintSel() {
   document.querySelectorAll('.cell').forEach(c => c.classList.toggle('on', chosen.has(c.dataset.n)));
-  $('nsel').textContent = chosen.size + (chosen.size === 1 ? ' selezionata' : ' selezionate');
+  $('nsel').textContent = chosen.size + ' selected';
   $('saveBtn').disabled = !chosen.size;
-  $('allBtn').textContent = chosen.size === photos.length && photos.length ? 'nessuna' : 'tutte';
+  $('allBtn').textContent = chosen.size === photos.length && photos.length ? 'none' : 'all';
 }
 $('selBtn').onclick = () => setSel(!document.body.classList.contains('sel'));
 $('allBtn').onclick = () => { if (chosen.size === photos.length) chosen.clear(); else photos.forEach(p => chosen.add(p.n)); paintSel(); };
@@ -238,36 +238,36 @@ $('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 
 async function save(names = selected()) {
   if (!names.length) return;
-  const n = names.length, label = n === 1 ? '1 foto' : n + ' foto';
+  const n = names.length, label = n === 1 ? '1 photo' : n + ' photos';
   if (CAN_SHARE) {
     // iOS wants navigator.share() right after a tap: prepare the files first, then a second tap shares them
-    sheet(`<h3>Salva in Foto</h3><p id="prep">preparo ${label}…</p>
-      <button class="btn primary" id="go" disabled><i class="px" style="--i:url(/_/i/share.svg)"></i>salva ${label}</button>
-      <button class="btn" id="zip"><i class="px" style="--i:url(/_/i/archive.svg)"></i>scarica ZIP (app File)</button>
-      <button class="btn" id="x">annulla</button>`);
+    sheet(`<h3>Save to Photos</h3><p id="prep">preparing ${label}…</p>
+      <button class="btn primary" id="go" disabled><i class="px" style="--i:url(/_/i/share.svg)"></i>save ${label}</button>
+      <button class="btn" id="zip"><i class="px" style="--i:url(/_/i/archive.svg)"></i>download ZIP (Files app)</button>
+      <button class="btn" id="x">cancel</button>`);
     $('x').onclick = closeSheet; $('zip').onclick = () => { closeSheet(); download(zipUrl(names)); };
     let files;
-    try { files = await fetchFiles(names, k => { const p = $('prep'); if (p) p.textContent = `preparo ${k}/${n}…`; }); }
-    catch (e) { $('prep').textContent = 'errore nello scaricare dall\'R1'; return; }
+    try { files = await fetchFiles(names, k => { const p = $('prep'); if (p) p.textContent = `preparing ${k}/${n}…`; }); }
+    catch (e) { $('prep').textContent = 'error downloading from the R1'; return; }
     if (!$('go')) return;
-    $('prep').textContent = 'Tocca il pulsante, poi «Salva immagini».';
+    $('prep').textContent = 'Tap the button, then "Save Image".';
     $('go').disabled = false;
     $('go').onclick = async () => {
-      try { await navigator.share({ files }); closeSheet(); toast('fatto'); }
-      catch (e) { if (e.name !== 'AbortError') toast('condivisione non riuscita: prova lo ZIP'); }
+      try { await navigator.share({ files }); closeSheet(); toast('done'); }
+      catch (e) { if (e.name !== 'AbortError') toast('sharing failed: try the ZIP'); }
     };
     return;
   }
   // plain http page: Safari cannot save to Photos from here. Either the R1's https page (needs its
   // certificate, installed once) or an iOS Shortcut that downloads the photos and saves them.
-  sheet(`<h3>Salva ${label}</h3>
-      ${httpsPort ? '<button class="btn primary" id="sec"><i class="px" style="--i:url(/_/i/image.svg)"></i>salva in Foto</button>' : ''}
-      <button class="btn" id="sc"><i class="px" style="--i:url(/_/i/bolt.svg)"></i>salva con Comandi</button>
-      <button class="btn" id="zip"><i class="px" style="--i:url(/_/i/archive.svg)"></i>scarica ZIP (va in app File)</button>
-      ${n === 1 ? '<button class="btn" id="one"><i class="px" style="--i:url(/_/i/download.svg)"></i>scarica la foto (va in app File)</button>' : ''}
-      <button class="btn" id="x">annulla</button>`);
+  sheet(`<h3>Save ${label}</h3>
+      ${httpsPort ? '<button class="btn primary" id="sec"><i class="px" style="--i:url(/_/i/image.svg)"></i>save to Photos</button>' : ''}
+      <button class="btn" id="sc"><i class="px" style="--i:url(/_/i/bolt.svg)"></i>save with Shortcuts</button>
+      <button class="btn" id="zip"><i class="px" style="--i:url(/_/i/archive.svg)"></i>download ZIP (goes to Files app)</button>
+      ${n === 1 ? '<button class="btn" id="one"><i class="px" style="--i:url(/_/i/download.svg)"></i>download photo (goes to Files app)</button>' : ''}
+      <button class="btn" id="x">cancel</button>`);
   $('x').onclick = closeSheet;
-  $('zip').onclick = () => { closeSheet(); download(zipUrl(names)); toast('lo ZIP è in File → Download'); };
+  $('zip').onclick = () => { closeSheet(); download(zipUrl(names)); toast('the ZIP is in Files → Downloads'); };
   $('sc').onclick = () => shortcut(names);
   if ($('sec')) $('sec').onclick = async () => {
     if (await httpsTrusted()) location.href = secureUrl(names); else setup(names);
@@ -285,39 +285,39 @@ async function httpsTrusted() {
 
 // one-time setup: install the R1 certificate on the iPhone
 function setup(names) {
-  sheet(`<h3>Una volta sola</h3>
-    <p>Per salvare dritto in Foto l'iPhone deve fidarsi dell'R1. Bastano 4 passi:</p>
-    <p><b>1.</b> Tocca «scarica certificato» qui sotto e poi «Consenti».</p>
-    <p><b>2.</b> Apri <b>Impostazioni</b> → in alto <b>Profilo scaricato</b> (oppure Generali → VPN e gestione dispositivi) → <b>Installa</b>.</p>
-    <p><b>3.</b> <b>Impostazioni → Generali → Info → Impostazioni certificati attendibili</b> → attiva <b>R1 Rullino (casa)</b>.</p>
-    <p><b>4.</b> Torna qui e tocca «fatto».</p>
-    <a class="btn primary" id="crt" href="${BASE}R1-certificato.crt"><i class="px" style="--i:url(/_/i/download.svg)"></i>scarica certificato</a>
-    <button class="btn" id="done"><i class="px" style="--i:url(/_/i/check.svg)"></i>fatto, salva in Foto</button>
-    <button class="btn" id="x">annulla</button>`);
+  sheet(`<h3>One time only</h3>
+    <p>To save straight to Photos, the iPhone must trust the R1. It takes 4 steps:</p>
+    <p><b>1.</b> Tap "download certificate" below, then "Allow".</p>
+    <p><b>2.</b> Open <b>Settings</b> → at the top <b>Profile Downloaded</b> (or General → VPN & Device Management) → <b>Install</b>.</p>
+    <p><b>3.</b> <b>Settings → General → About → Certificate Trust Settings</b> → turn on <b>R1 Camera roll (home)</b>.</p>
+    <p><b>4.</b> Come back here and tap "done".</p>
+    <a class="btn primary" id="crt" href="${BASE}R1-certificate.crt"><i class="px" style="--i:url(/_/i/download.svg)"></i>download certificate</a>
+    <button class="btn" id="done"><i class="px" style="--i:url(/_/i/check.svg)"></i>done, save to Photos</button>
+    <button class="btn" id="x">cancel</button>`);
   $('x').onclick = closeSheet;
   $('done').onclick = async () => {
     if (await httpsTrusted()) location.href = secureUrl(names);
-    else toast('l\'iPhone non si fida ancora del certificato: controlla il passo 3', 4000);
+    else toast('the iPhone does not trust the certificate yet: check step 3', 4000);
   };
 }
 
-// iOS Shortcut "R1 Foto": gets a list of photo addresses and saves each one to Photos
+// iOS Shortcut "R1 Photos": gets a list of photo addresses and saves each one to Photos
 function shortcut(names) {
   const origin = 'http://' + location.hostname + ':' + (httpPort || location.port);
   const urls = names.map(n => origin + BASE + 'p/' + encodeURIComponent(n)).join('\n');
-  sheet(`<h3>Salva con Comandi</h3>
-    <button class="btn primary" id="run"><i class="px" style="--i:url(/_/i/bolt.svg)"></i>avvia «R1 Foto» (${countLabel(names)})</button>
-    <p>La prima volta crea il comando nell'app <b>Comandi</b>: <b>+</b> → nome <b>R1 Foto</b>, poi aggiungi in ordine:</p>
-    <p><b>1.</b> «Dividi testo» → Input comando, per <b>Nuove righe</b><br>
-       <b>2.</b> «Ripeti con ognuno» su Testo diviso<br>
-       <b>3.</b> dentro: «Ottieni contenuti dell'URL» → Elemento ripetizione<br>
-       <b>4.</b> dentro: «Salva nell'album foto» → Contenuti dell'URL<br>
-       Nelle impostazioni del comando (ⓘ) attiva «Ricevi input da: Testo».</p>
-    <button class="btn" id="x">chiudi</button>`);
+  sheet(`<h3>Save with Shortcuts</h3>
+    <button class="btn primary" id="run"><i class="px" style="--i:url(/_/i/bolt.svg)"></i>run "R1 Photos" (${countLabel(names)})</button>
+    <p>The first time, create the shortcut in the <b>Shortcuts</b> app: <b>+</b> → name <b>R1 Photos</b>, then add in order:</p>
+    <p><b>1.</b> "Split Text" → Shortcut Input, by <b>New Lines</b><br>
+       <b>2.</b> "Repeat with Each" on Split Text<br>
+       <b>3.</b> inside: "Get Contents of URL" → Repeat Item<br>
+       <b>4.</b> inside: "Save to Photo Album" → Contents of URL<br>
+       In the shortcut's settings (ⓘ) turn on "Receive input from: Text".</p>
+    <button class="btn" id="x">close</button>`);
   $('x').onclick = closeSheet;
-  $('run').onclick = () => { location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('R1 Foto') + '&input=text&text=' + encodeURIComponent(urls); };
+  $('run').onclick = () => { location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('R1 Photos') + '&input=text&text=' + encodeURIComponent(urls); };
 }
-const countLabel = names => names.length === 1 ? '1 foto' : names.length + ' foto';
+const countLabel = names => names.length === 1 ? '1 photo' : names.length + ' photos';
 
 // ---------- viewer: fullscreen, swipe between photos ----------
 const track = $('track');
@@ -341,7 +341,7 @@ function paintView() {
   $('vwhen').textContent = when(p.t);
   $('vprev').style.visibility = cur > 0 ? 'visible' : 'hidden';
   $('vnext').style.visibility = cur < photos.length - 1 ? 'visible' : 'hidden';
-  $('vdlt').textContent = CAN_SHARE ? 'salva in Foto' : 'scarica';
+  $('vdlt').textContent = CAN_SHARE ? 'save to Photos' : 'download';
 }
 function openView(i) { cur = i; $('view').classList.add('open'); $('view').classList.remove('bare'); paintView(); history.pushState({ v: 1 }, ''); }
 function closeView() { $('view').classList.remove('open'); track.innerHTML = ''; }
@@ -393,7 +393,7 @@ $('view').addEventListener('click', e => { if (!('ontouchstart' in window) && !e
 
 
 document.fonts.ready.then(load);
-// already trusted (certificate installed)? then go to the secure page, where «Salva in Foto» works
+// already trusted (certificate installed)? then go to the secure page, where "Save to Photos" works
 if (!SECURE) setTimeout(async () => { if (httpsPort && await httpsTrusted()) location.replace(secureUrl()); }, 800);
 </script>
 </body>

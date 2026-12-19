@@ -1,5 +1,5 @@
 # Picks the R1 for adb: via the USB cable. Sourced by the other scripts.
-# Without the cable it falls back to Wi-Fi, which works only while "Aggiorna via Wi-Fi" is on in the
+# Without the cable it falls back to Wi-Fi, which works only while "Update over Wi-Fi" is on in the
 # R1's Settings (15 minutes, home network only: on this GSI adb asks for no authorization, so it is
 # never left on). R1_WIFI=0 = cable only. R1_ENDPOINT=IP:PORT = connect to that address.
 # The USB serial is read from $R1_SERIAL or from the file .r1_serial (not in git);
@@ -9,7 +9,7 @@ R1_USB="${R1_SERIAL:-$(cat "$(dirname "${BASH_SOURCE[0]}")/.r1_serial" 2>/dev/nu
 if [ -n "$R1_USB" ] && adb devices | grep -q "^$R1_USB[[:space:]]*device"; then
   export ANDROID_SERIAL=$R1_USB
 elif [ "${R1_WIFI:-1}" = 0 ]; then
-  echo "R1 non trovato: collega il cavo USB" >&2
+  echo "R1 not found: plug in the USB cable" >&2
   exit 1
 else
   pick() { adb devices | awk '/_adb-tls-connect|:[0-9]+[ \t]+device/ && $2=="device" {print $1; exit}'; }
@@ -36,7 +36,7 @@ else
     W=$(pick)
   fi
   if [ -z "$W" ]; then
-    echo "R1 non trovato: collega il cavo, oppure sull'R1 apri Settings → Aggiorna via Wi-Fi → Accendi per 15 minuti (stessa rete del Mac)" >&2
+    echo "R1 not found: plug in the cable, or on the R1 open Settings → Network → Update over Wi-Fi → Turn on for 15 minutes (same network as the Mac)" >&2
     exit 1
   fi
   export ANDROID_SERIAL=$W

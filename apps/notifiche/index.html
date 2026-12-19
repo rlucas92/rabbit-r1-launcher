@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -35,20 +35,20 @@
 </style>
 </head>
 <body>
-<header><h1>Notifiche</h1><span id="count"></span></header>
+<header><h1>Notifications</h1><span id="count"></span></header>
 <ul id="list"></ul>
 <div id="empty"></div>
-<div id="footer"><button id="clear" class="r1-btn danger"><i class="px" style="--px:url(/assets/ui/icons/trash.svg);--px-size:24px"></i>cancella tutte</button></div>
+<div id="footer"><button id="clear" class="r1-btn danger"><i class="px" style="--px:url(/assets/ui/icons/trash.svg);--px-size:24px"></i>delete all</button></div>
 <script>
   let items = [], sel = 0, open = -1;
   const list = document.getElementById('list');
 
   const ago = t => {
     const s = Math.round((Date.now() - t) / 1000);
-    if (s < 60) return 'ora';
+    if (s < 60) return 'now';
     if (s < 3600) return Math.floor(s / 60) + ' min';
     if (s < 86400) return Math.floor(s / 3600) + ' h';
-    return new Date(t).toLocaleDateString('it-IT');
+    return new Date(t).toLocaleDateString('en-US');
   };
 
   function render(newKey) {
@@ -56,8 +56,8 @@
     const empty = document.getElementById('empty');
     empty.style.display = items.length ? 'none' : 'block';
     empty.innerHTML = r1.notificationAccess()
-      ? 'Nessuna notifica.<br>Qui arriveranno quelle di Gmail, ChatGPT…'
-      : 'Accesso alle notifiche non attivo.<br>Va attivato dal Mac (adb).';
+      ? 'No notifications.<br>Gmail, ChatGPT and others will show up here…'
+      : 'Notification access is off.<br>Turn it on from the Mac (adb).';
     list.innerHTML = '';
     items.forEach((n, i) => {
       const li = document.createElement('li');
@@ -65,7 +65,7 @@
       li.className = 'r1-card ' + (i === sel ? 'sel ' : '') + (i === open ? 'open ' : '') + (n.key === newKey ? 'new' : '');
       li.innerHTML = `<div class="meta"><span class="app"></span><time></time></div>
         <div class="title"></div><hr><div class="text"></div>
-        <div class="actions"><button class="r1-btn danger"><i class="px" style="--px:url(/assets/ui/icons/trash.svg);--px-size:24px"></i>cancella</button></div>`;
+        <div class="actions"><button class="r1-btn danger"><i class="px" style="--px:url(/assets/ui/icons/trash.svg);--px-size:24px"></i>delete</button></div>`;
       li.querySelector('.app').textContent = r1.appName(n.pkg, n.app);
       li.querySelector('time').textContent = ago(n.time);
       li.querySelector('.title').textContent = n.title;

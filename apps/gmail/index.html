@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -28,7 +28,7 @@
 </head>
 <body>
 <main>
-  <h1>Account Gmail</h1>
+  <h1>Gmail account</h1>
 
   <div class="card">
     <div class="status"><span class="dot" id="dot"></span><span id="state">…</span></div>
@@ -36,28 +36,28 @@
   </div>
 
   <div class="card" id="wifiBox" style="display:none">
-    <div class="small err" style="margin-top:0">L'R1 non è connesso a internet.</div>
-    <button class="ghost" id="wifi">Apri impostazioni Wi-Fi</button>
-    <div class="small">Scegli la rete e inserisci la password. Poi scorri dal bordo per tornare qui.</div>
+    <div class="small err" style="margin-top:0">The R1 is not online.</div>
+    <button class="ghost" id="wifi">Open Wi-Fi settings</button>
+    <div class="small">Pick the network and enter the password. Then swipe from the edge to come back.</div>
   </div>
 
   <div class="card" id="setup">
     <ol>
-      <li>Serve la <b>verifica in due passaggi</b> attiva sull'account Google.</li>
-      <li>Dal telefono o dal Mac apri <code>myaccount.google.com/apppasswords</code></li>
-      <li>Crea una password per le app (nome: "R1") e copia le 16 lettere.</li>
+      <li>The Google account needs <b>2-step verification</b> on.</li>
+      <li>On your phone or Mac open <code>myaccount.google.com/apppasswords</code></li>
+      <li>Create an app password (name: "R1") and copy the 16 letters.</li>
     </ol>
     <label for="email">Email</label>
-    <input id="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome@gmail.com">
-    <label for="pw">Password per le app (16 lettere)</label>
+    <input id="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com">
+    <label for="pw">App password (16 letters)</label>
     <input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxx xxxx xxxx xxxx">
-    <button id="save">Collega</button>
-    <div class="small">La password resta solo sull'R1, cifrata. L'R1 legge la posta in arrivo (solo lettura) ogni minuto: le mail restano non lette in Gmail.</div>
+    <button id="save">Connect</button>
+    <div class="small">The password stays on the R1, encrypted. The R1 reads your inbox (read only) every minute: mails stay unread in Gmail.</div>
   </div>
 
   <div class="card" id="connectedBox" style="display:none">
-    <button class="ghost" id="notif">Apri le notifiche</button>
-    <button class="ghost" id="forget">Scollega questo account</button>
+    <button class="ghost" id="notif">Open notifications</button>
+    <button class="ghost" id="forget">Disconnect this account</button>
   </div>
 </main>
 <script>
@@ -70,8 +70,8 @@
     $('setup').style.display = s.configured ? 'none' : 'block';
     $('connectedBox').style.display = s.configured ? 'block' : 'none';
     if (!s.configured) {
-      $('state').textContent = 'Non collegato';
-      $('detail').textContent = 'Inserisci email e password per le app qui sotto.';
+      $('state').textContent = 'Not connected';
+      $('detail').textContent = 'Enter your email and app password below.';
       if (saving) { saving = false; }
       return;
     }
@@ -85,19 +85,19 @@
     } else if (s.connected) {
       dot.classList.add('ok');
       $('state').textContent = s.email;
-      $('detail').textContent = 'Collegato · ultimo controllo ' +
-        new Date(s.lastCheck).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      $('detail').textContent = 'Connected · last check ' +
+        new Date(s.lastCheck).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     } else {
       dot.classList.add('wait');
       $('state').textContent = s.email;
-      $('detail').textContent = 'Mi collego…';
+      $('detail').textContent = 'Connecting…';
     }
   }
 
   $('save').onclick = () => {
     const email = $('email').value.trim(), pw = $('pw').value.replace(/\s/g, '');
-    if (!email.includes('@')) { $('detail').textContent = 'Email non valida'; return; }
-    if (pw.length !== 16) { $('detail').textContent = 'La password per le app ha 16 lettere'; return; }
+    if (!email.includes('@')) { $('detail').textContent = 'Invalid email'; return; }
+    if (pw.length !== 16) { $('detail').textContent = 'The app password has 16 letters'; return; }
     saving = true;
     r1.gmailSetup(email, pw);
     $('pw').value = '';

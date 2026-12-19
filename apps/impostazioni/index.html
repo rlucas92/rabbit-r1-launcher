@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/ui/ui.css">
 <style>
   html, body { height: 100%; overflow: hidden; }
-  /* header: path of where you are ("< Settings > Rete") and the page name; tap the path to go back */
+  /* header: path of where you are ("< Settings > Network") and the page name; tap the path to go back */
   .crumb { font-family: var(--title); font-size: 13px; color: var(--dim); line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .crumb:empty { display: none; }
   #hdr { padding: 26px 30px 10px; }
@@ -41,7 +41,7 @@
   #info .row span:first-child { color: var(--dim); }
   #info .row span:last-child { text-align: right; word-break: break-all; }
   #info button { position: absolute; left: 30px; right: 30px; bottom: 30px; }
-  /* panels (Memoria, Aggiorna via Wi-Fi, confirm): full screen, rows like the main list, wheel + side button */
+  /* panels (Storage, Update over Wi-Fi, confirm): full screen, rows like the main list, wheel + side button */
   #panel { position: absolute; inset: 0; background: #000; display: none; flex-direction: column; padding: 30px 30px 20px; }
   #panel h2 { margin: 0 0 14px; font-family: var(--title); font-size: 21px; color: var(--accent); }
   #phead { font-size: 26px; line-height: 1.1; margin-bottom: 14px; }
@@ -67,11 +67,11 @@
 <div id="panel"><div id="pcrumb" class="crumb"></div><h2 id="ptitle"></h2><div id="phead"></div><div id="prows"></div></div>
 <script>
   const $ = id => document.getElementById(id);
-  const city = () => (JSON.parse(localStorage.place || 'null') || {}).city || 'automatica';
+  const city = () => (JSON.parse(localStorage.place || 'null') || {}).city || 'automatic';
 
   // ── Settings in groups. Root: one row per group with a one-line summary; inside a group its
-  // entries. The header shows the path ("< Settings > Rete"); back goes up one level.
-  // The "setting" mini-apps (Account Gmail, Test controlli...) go in Account e servizi / Sistema.
+  // entries. The header shows the path ("< Settings > Network"); back goes up one level.
+  // The "setting" mini-apps (Account Gmail, Test controlli...) go in Accounts and services / System.
   // the list of installed mini-apps is slow to read (~90 ms): read it again at most every 10 s
   let appsAt = 0, appsList = [];
   const settingApps = () => { if (performance.now() - appsAt > 10000) { appsList = r1.apps(); appsAt = performance.now(); } return appsList; };
@@ -79,30 +79,30 @@
     const fromApps = settingApps().filter(a => a.kind === 'setting')
       .map(a => ({ icon: a.pixel || 'cog', name: a.name, desc: a.description, run: () => r1.open(a.id) }));
     const vol = k => { const v = r1.volume(k); return v.max ? Math.round(100 * v.level / v.max) + '%' : '—'; };
-    const wu = r1.wifiUpdateStatus() || {}, wx = localStorage.wxMode === 'city' ? city() : 'automatica';
+    const wu = r1.wifiUpdateStatus() || {}, wx = localStorage.wxMode === 'city' ? city() : 'automatic';
     return [
-      { icon: 'sun', name: 'Schermo e suoni', sum: () => `luminosità ${vol('brightness')} · media ${vol('music')}`, items: () => [
-        { vol: 'brightness', icon: 'sun', name: 'Luminosità', desc: 'schermo' },
-        { vol: 'music', icon: 'sound-on', name: 'Volume', desc: 'musica e media' },
-        { vol: 'notification', icon: 'sound-on', name: 'Notifiche', desc: 'notifiche e suoneria' },
+      { icon: 'sun', name: 'Screen and sound', sum: () => `brightness ${vol('brightness')} · media ${vol('music')}`, items: () => [
+        { vol: 'brightness', icon: 'sun', name: 'Brightness', desc: 'screen' },
+        { vol: 'music', icon: 'sound-on', name: 'Volume', desc: 'music and media' },
+        { vol: 'notification', icon: 'sound-on', name: 'Notifications', desc: 'notifications and ringtone' },
       ] },
-      { icon: 'wifi', name: 'Rete', sum: () => (wu.ssid || (r1.online() ? 'connesso' : 'non connesso')) + (wu.on ? ' · aggiornamento acceso' : ''), items: () => [
-        { icon: 'wifi', name: 'Wi-Fi', desc: 'scegli la rete (torna indietro scorrendo dal bordo)', run: () => r1.openWifiSettings() },
-        { icon: 'download', name: 'Aggiorna via Wi-Fi', desc: wifiUpdDesc(), run: openWifiUpdate },
+      { icon: 'wifi', name: 'Network', sum: () => (wu.ssid || (r1.online() ? 'connected' : 'not connected')) + (wu.on ? ' · update on' : ''), items: () => [
+        { icon: 'wifi', name: 'Wi-Fi', desc: 'pick a network (swipe from the edge to return)', run: () => r1.openWifiSettings() },
+        { icon: 'download', name: 'Update over Wi-Fi', desc: wifiUpdDesc(), run: openWifiUpdate },
       ] },
-      { icon: 'location-pin', name: 'Posizione e meteo', sum: () => `meteo: ${wx} · foto ${r1.geoPhotos() ? 'con' : 'senza'} posizione`, items: () => [
-        { icon: 'sun', name: 'Meteo', desc: localStorage.wxMode === 'city' ? `città: ${city()}` : `posizione: automatica (riserva: ${city()})`, run: setCity },
-        { icon: 'location-pin', name: 'Posizione nelle foto', desc: r1.geoPhotos() ? 'accesa: le foto salvano dove le hai scattate' : 'spenta', run: () => { r1.setGeoPhotos(!r1.geoPhotos()); render(); } },
+      { icon: 'location-pin', name: 'Location and weather', sum: () => `weather: ${wx} · photos ${r1.geoPhotos() ? 'with' : 'without'} location`, items: () => [
+        { icon: 'sun', name: 'Weather', desc: localStorage.wxMode === 'city' ? `city: ${city()}` : `location: automatic (fallback: ${city()})`, run: setCity },
+        { icon: 'location-pin', name: 'Location in photos', desc: r1.geoPhotos() ? 'on: photos save where you took them' : 'off', run: () => { r1.setGeoPhotos(!r1.geoPhotos()); render(); } },
       ] },
-      { icon: 'envelope', name: 'Account e servizi', sum: () => accountSummary(fromApps), items: () => [
+      { icon: 'envelope', name: 'Accounts and services', sum: () => accountSummary(fromApps), items: () => [
         ...fromApps.filter(a => /gmail/i.test(a.name)),
-        { icon: 'sparkle', name: 'Gemini', desc: r1.geminiStatus().configured ? 'chiave salvata' : 'aggiungi la chiave gratuita', run: () => r1.open('gemini') },
+        { icon: 'sparkle', name: 'Gemini', desc: r1.geminiStatus().configured ? 'key saved' : 'add the free key', run: () => r1.open('gemini') },
       ] },
-      { icon: 'archive', name: 'Memoria', sum: memDesc, run: openMemory },
-      { icon: 'cog', name: 'Sistema', sum: () => { const b = r1.battery(); return (b.level >= 0 ? `batteria ${b.level}%` : 'batteria —') + ' · info, sviluppo'; }, credits: true, items: () => [
-        { icon: 'info-circle', name: 'Info', desc: 'batteria, sistema, rete', run: showInfo },
+      { icon: 'archive', name: 'Storage', sum: memDesc, run: openMemory },
+      { icon: 'cog', name: 'System', sum: () => { const b = r1.battery(); return (b.level >= 0 ? `battery ${b.level}%` : 'battery —') + ' · info, dev'; }, credits: true, items: () => [
+        { icon: 'info-circle', name: 'Info', desc: 'battery, system, network', run: showInfo },
         ...fromApps.filter(a => !/gmail/i.test(a.name)),
-        { icon: 'code', name: 'Dev (dal Mac)', desc: 'app in prova da localhost:8080', run: () => r1.openDev() },
+        { icon: 'code', name: 'Dev (from Mac)', desc: 'apps under test from localhost:8080', run: () => r1.openDev() },
       ] },
     ];
   }
@@ -110,7 +110,7 @@
     const on = [];
     if (fromApps.some(a => /gmail/i.test(a.name))) on.push('Gmail');
     if (r1.geminiStatus().configured) on.push('Gemini');
-    return on.length ? on.join(' · ') : 'nessun account collegato';
+    return on.length ? on.join(' · ') : 'no account linked';
   }
   let cur = null;                 // index of the open group, or null on the main page
   const selOf = {};               // remembered selection per level ('root', or the group index)
@@ -120,7 +120,7 @@
   let items = [], sel = 0, editing = false;
   function render() {
     const gs = groups(), g = cur == null ? null : gs[cur];
-    items = g ? [...g.items(), { icon: 'arrow-left', name: 'Indietro', run: up }]
+    items = g ? [...g.items(), { icon: 'arrow-left', name: 'Back', run: up }]
       : gs.map((x, i) => ({ icon: x.icon, name: x.name, desc: x.sum(), run: x.run || (() => enter(i)) }));
     sel = Math.min(sel, items.length - 1);
     $('crumb').textContent = g ? '< Settings >' : '';
@@ -137,11 +137,11 @@
       el.prepend(r1icon(e.icon));
       el.querySelector('.nm').textContent = e.name;
       el.querySelector('.ds').textContent = e.desc || '';
-      el.onclick = () => { sel = i; render(); if (e.name !== 'Indietro') r1.vibrate(15); e.run(); };
+      el.onclick = () => { sel = i; render(); if (e.name !== 'Back') r1.vibrate(15); e.run(); };
       list.appendChild(el);
     });
     const c = document.createElement('div'); c.id = 'credits';
-    c.textContent = 'Icone: Pixel Icon Library by HackerNoon, CC BY 4.0 (pixeliconlibrary.com). Font: Press Start 2P e VT323, Google Fonts, SIL Open Font License 1.1.';
+    c.textContent = 'Icons: Pixel Icon Library by HackerNoon, CC BY 4.0 (pixeliconlibrary.com). Fonts: Press Start 2P and VT323, Google Fonts, SIL Open Font License 1.1.';
     if (!g || g.credits) list.appendChild(c);
     list.children[sel]?.scrollIntoView({ block: 'nearest' });
   }
@@ -155,7 +155,7 @@
       '<div class="vb"><button class="vbtn">-</button><div class="bar"></div><button class="vbtn">+</button></div>';
     el.querySelector('.vh').prepend(r1icon(v.level > 0 ? e.icon : 'sound-mute', 48));
     el.querySelector('.nm').textContent = e.name;
-    el.querySelector('.ds').textContent = ed ? 'gira la rotella' : v.charging ? 'in carica: 100% (cambiala qui)' : e.desc;
+    el.querySelector('.ds').textContent = ed ? 'turn the wheel' : v.charging ? 'charging: 100% (change it here)' : e.desc;
     el.querySelector('.val').textContent = `${v.level}/${v.max}`;
     const bar = el.querySelector('.bar');
     for (let k = 0; k < v.max; k++) {
@@ -179,7 +179,7 @@
   }
 
 
-  // ── panels: a title, a head (text, bar) and rows chosen with wheel + side button or a tap; back / Chiudi close
+  // ── panels: a title, a head (text, bar) and rows chosen with wheel + side button or a tap; back closes
   let panel = null, psel = 0, prows = [];
   const panelOpen = () => !!panel;
   function openPanel(p, selIndex = 0) {
@@ -188,7 +188,7 @@
     $('panel').style.display = 'flex'; r1.captureBack(true);
     paintPanel();
   }
-  // back from a panel: to the panel it came from (e.g. confirm → Memoria), otherwise to the list
+  // back from a panel: to the panel it came from (e.g. confirm → Storage), otherwise to the list
   function closePanel() {
     if (panel && panel.onClose) panel.onClose();
     const parent = panel && panel.parent;
@@ -202,7 +202,7 @@
     $('pcrumb').onclick = closePanel;
     $('ptitle').textContent = panel.title;
     $('phead').innerHTML = ''; panel.head($('phead'));
-    prows = [...panel.rows(), { icon: 'arrow-left', name: 'Indietro', run: closePanel }];
+    prows = [...panel.rows(), { icon: 'arrow-left', name: 'Back', run: closePanel }];
     psel = Math.min(psel, prows.length - 1);
     const box = $('prows'); box.innerHTML = '';
     prows.forEach((r, i) => {
@@ -222,7 +222,7 @@
     r1.vibrate(r.danger ? 40 : 15); r.run();
   }
   let busy = false;
-  const mb = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(0, Math.round(b / 1e6)) + ' MB';
+  const mb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(0, Math.round(b / 1e6)) + ' MB';
   function pixelBar(parent, frac) {
     const bar = document.createElement('div'); bar.className = 'bar';
     for (let k = 0; k < 20; k++) { const s = document.createElement('div'); s.className = 'seg' + (k < Math.round(frac * 20) ? ' on' : ''); bar.appendChild(s); }
@@ -230,65 +230,65 @@
   }
   const line = (parent, text, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; parent.appendChild(d); };
 
-  // ── Memoria: free space, what takes it, empty the cache, old photos (deleted only after a confirm, Annulla first)
-  function memDesc() { const m = r1.freeSpace(); return m ? `${mb(m.free)} liberi su ${mb(m.total)}` : 'spazio libero'; }
-  const PERIODS = [[30, 'più vecchie di 1 mese'], [90, 'più vecchie di 3 mesi'], [180, 'più vecchie di 6 mesi'], [365, 'più vecchie di 1 anno']];
+  // ── Storage: free space, what takes it, empty the cache, old photos (deleted only after a confirm, Cancel first)
+  function memDesc() { const m = r1.freeSpace(); return m ? `${mb(m.free)} free of ${mb(m.total)}` : 'free space'; }
+  const PERIODS = [[30, 'older than 1 month'], [90, 'older than 3 months'], [180, 'older than 6 months'], [365, 'older than 1 year']];
   let period = 2, cacheMsg = '', delMsg = '';
   let mem = null, oldCache = {};
   const refreshMem = () => { mem = r1.storageInfo(); oldCache = {}; };
   const oldOf = days => oldCache[days] || (oldCache[days] = r1.oldPhotos(days));
   function openMemory() { cacheMsg = delMsg = ''; refreshMem(); openPanel(memoryPanel); }
   const memoryPanel = {
-    title: 'Memoria',
+    title: 'Storage',
     head(h) {
-      const m = mem; if (!m) return line(h, 'non disponibile');
-      line(h, `${mb(m.free)} liberi su ${mb(m.total)}`);
+      const m = mem; if (!m) return line(h, 'not available');
+      line(h, `${mb(m.free)} free of ${mb(m.total)}`);
       pixelBar(h, 1 - m.free / m.total);
       const other = m.total - m.free - m.photos.bytes - m.photos.gallery - m.cache;
-      line(h, `foto ${mb(m.photos.bytes + m.photos.gallery)} · cache ${mb(m.cache)} · app e sistema ${mb(other)}`, 'dim');
+      line(h, `photos ${mb(m.photos.bytes + m.photos.gallery)} · cache ${mb(m.cache)} · apps and system ${mb(other)}`, 'dim');
       if (delMsg) line(h, delMsg);
     },
     rows() {
       const m = mem || { photos: { count: 0, bytes: 0, gallery: 0 }, cache: 0 };
       const [days, label] = PERIODS[period], old = oldOf(days);
       return [
-        { icon: 'image', name: 'Foto', desc: `${m.photos.count} foto · ${mb(m.photos.bytes)}`, run: () => r1.open('rullino') },
-        { icon: 'refresh', name: 'Svuota cache', desc: cacheMsg || `${mb(m.cache)} · le foto e le impostazioni restano`, run: emptyCache },
-        { icon: 'archive', name: 'Foto ' + label, desc: `${old.count} foto · ${mb(old.bytes)} · tocca per cambiare`, run: () => { period = (period + 1) % PERIODS.length; paintPanel(); } },
-        { icon: 'trash', name: 'Elimina quelle foto', danger: old.count > 0, off: !old.count,
-          desc: old.count ? `${old.count} foto · libera ${mb(old.bytes + (m.photos.count ? m.photos.gallery * old.count / m.photos.count : 0))}` : 'nessuna foto da eliminare',
+        { icon: 'image', name: 'Photos', desc: `${m.photos.count} photos · ${mb(m.photos.bytes)}`, run: () => r1.open('rullino') },
+        { icon: 'refresh', name: 'Clear cache', desc: cacheMsg || `${mb(m.cache)} · photos and settings stay`, run: emptyCache },
+        { icon: 'archive', name: 'Photos ' + label, desc: `${old.count} photos · ${mb(old.bytes)} · tap to change`, run: () => { period = (period + 1) % PERIODS.length; paintPanel(); } },
+        { icon: 'trash', name: 'Delete those photos', danger: old.count > 0, off: !old.count,
+          desc: old.count ? `${old.count} photos · frees ${mb(old.bytes + (m.photos.count ? m.photos.gallery * old.count / m.photos.count : 0))}` : 'no photos to delete',
           run: () => confirmDelete(days, label, old) },
       ];
     },
   };
   async function emptyCache() {
-    busy = true; cacheMsg = 'svuoto…'; paintPanel();
+    busy = true; cacheMsg = 'clearing…'; paintPanel();
     const r = await r1.clearCache();
-    busy = false; cacheMsg = `liberati ${mb(r.freed)} ✓`; r1.vibrate(40); refreshMem(); paintPanel();
+    busy = false; cacheMsg = `freed ${mb(r.freed)} ✓`; r1.vibrate(40); refreshMem(); paintPanel();
   }
   function confirmDelete(days, label, old) {
     memoryPanel.lastSel = 3;
     openPanel({
       parent: memoryPanel,
-      title: `Eliminare ${old.count} foto?`,
-      head(h) { line(h, `Le foto ${label} (${mb(old.bytes)}), dal Rullino e dalla Galleria.`); line(h, 'Non si possono recuperare.', 'dim'); },
+      title: `Delete ${old.count} photos?`,
+      head(h) { line(h, `Photos ${label} (${mb(old.bytes)}), from the Camera roll and the Gallery.`); line(h, 'This can\'t be undone.', 'dim'); },
       rows: () => [
-        { icon: 'arrow-left', name: 'Annulla', run: closePanel },
-        { icon: 'trash', name: `Elimina ${old.count} foto`, danger: true, run: () => {
+        { icon: 'arrow-left', name: 'Cancel', run: closePanel },
+        { icon: 'trash', name: `Delete ${old.count} photos`, danger: true, run: () => {
           const r = r1.deleteOldPhotos(days); r1.vibrate(60); refreshMem();
-          delMsg = `eliminate ${r.count} foto, liberati ${mb(r.bytes)} ✓`; closePanel();
+          delMsg = `deleted ${r.count} photos, freed ${mb(r.bytes)} ✓`; closePanel();
         } },
       ],
-    }, 0);   // Annulla preselected
+    }, 0);   // Cancel preselected
   }
 
-  // ── Aggiorna via Wi-Fi: wireless debugging for 15 minutes on the home network, then off by itself
+  // ── Update over Wi-Fi: wireless debugging for 15 minutes on the home network, then off by itself
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   function wifiUpdDesc() {
-    const w = r1.wifiUpdateStatus(); if (!w) return 'non disponibile';
-    if (w.on) return `acceso · si spegne tra ${mmss(w.left)}`;
-    if (!w.home) return 'spento · scegli la rete di casa';
-    return w.atHome ? 'spento · 15 minuti per installare dal Mac senza cavo' : `solo sulla rete di casa (${w.home})`;
+    const w = r1.wifiUpdateStatus(); if (!w) return 'not available';
+    if (w.on) return `on · turns off in ${mmss(w.left)}`;
+    if (!w.home) return 'off · pick your home network';
+    return w.atHome ? 'off · 15 minutes to install from the Mac without a cable' : `home network only (${w.home})`;
   }
   let tick = null;
   function openWifiUpdate() {
@@ -296,27 +296,27 @@
     clearInterval(tick); tick = setInterval(() => { if (panel === wifiPanel) paintPanel(); else clearInterval(tick); }, 1000);
   }
   const wifiPanel = {
-    title: 'Aggiorna via Wi-Fi',
+    title: 'Update over Wi-Fi',
     onClose() { clearInterval(tick); },
     head(h) {
-      const w = r1.wifiUpdateStatus(); if (!w) return line(h, 'non disponibile');
+      const w = r1.wifiUpdateStatus(); if (!w) return line(h, 'not available');
       if (w.on) {
-        line(h, 'Dal Mac: ./wifi-update.sh (trova l\'R1 da solo)');
+        line(h, 'From the Mac: ./wifi-update.sh (finds the R1 by itself)');
         const b = document.createElement('div'); b.className = 'big'; b.textContent = w.port ? `${w.ip}:${w.port}` : w.ip; h.appendChild(b);
-        line(h, `si spegne da solo tra ${mmss(w.left)}`, 'dim');
+        line(h, `turns off by itself in ${mmss(w.left)}`, 'dim');
       } else {
-        line(h, 'Accende il debug wireless per 15 minuti, solo sulla rete di casa: il Mac installa gli aggiornamenti senza cavo.');
-        line(h, w.ssid ? `Rete ora: ${w.ssid}` : 'Wi-Fi non connesso', 'dim');
+        line(h, 'Turns on wireless debugging for 15 minutes, on the home network only: the Mac installs updates without a cable.');
+        line(h, w.ssid ? `Network now: ${w.ssid}` : 'Wi-Fi not connected', 'dim');
       }
     },
     rows() {
       const w = r1.wifiUpdateStatus(); if (!w) return [];
-      if (w.on) return [{ icon: 'close', name: 'Spegni ora', danger: true, run: () => { r1.wifiUpdateStop(); paintPanel(); } }];
+      if (w.on) return [{ icon: 'close', name: 'Turn off now', danger: true, run: () => { r1.wifiUpdateStop(); paintPanel(); } }];
       const rows = [];
-      if (w.atHome) rows.push({ icon: 'download', name: 'Accendi per 15 minuti', run: startWifiUpdate });
-      else if (w.ssid) rows.push({ icon: 'home', name: `«${w.ssid}» è la rete di casa`, desc: w.home ? `ora è «${w.home}»` : 'da qui potrai accenderlo',
+      if (w.atHome) rows.push({ icon: 'download', name: 'Turn on for 15 minutes', run: startWifiUpdate });
+      else if (w.ssid) rows.push({ icon: 'home', name: `"${w.ssid}" is the home network`, desc: w.home ? `now "${w.home}"` : 'you can turn it on from here',
         run: () => { r1.wifiUpdateSetHome(); paintPanel(); } });
-      else rows.push({ icon: 'wifi', name: 'Collegati al Wi-Fi', off: true });
+      else rows.push({ icon: 'wifi', name: 'Connect to Wi-Fi', off: true });
       return rows;
     },
   };
@@ -326,17 +326,17 @@
     paintPanel();
   }
   async function setCity() {
-    const name = prompt('Città per il meteo (vuoto = posizione automatica del dispositivo):', localStorage.wxMode === 'city' ? city() : '');
+    const name = prompt('City for weather (empty = automatic device location):', localStorage.wxMode === 'city' ? city() : '');
     if (name === null) return;
     localStorage.removeItem('wx');                   // the home reloads the weather
     if (!name.trim()) { localStorage.wxMode = 'auto'; render(); return; }
     try {
-      const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=${encodeURIComponent(name.trim())}`).then(r => r.json());
+      const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(name.trim())}`).then(r => r.json());
       const c = g.results && g.results[0];
-      if (!c) return alert('Città non trovata');
+      if (!c) return alert('City not found');
       localStorage.place = JSON.stringify({ lat: c.latitude, lon: c.longitude, city: c.name });
       localStorage.wxMode = 'city';
-    } catch (e) { alert('Niente internet'); }
+    } catch (e) { alert('No internet'); }
     render();
   }
 
@@ -344,12 +344,12 @@
     openPanel({ title: 'Info', rows: () => [], head(h) {
       const i = JSON.parse(r1.native ? R1Native.info() : '{}'), b = r1.battery();
       [
-        ['Batteria', b.level >= 0 ? `${b.level}%${b.charging ? ' · in carica' : ''}` : '—'],
-        ['Wi-Fi', i.ssid && !/unknown/i.test(i.ssid) ? i.ssid : (r1.online() ? 'connesso' : 'non connesso')],
-        ['Indirizzo IP', i.ip || '—'],
-        ['Aggiornamenti via Wi-Fi', i.wifiDebug ? 'attivi' : 'spenti'],
+        ['Battery', b.level >= 0 ? `${b.level}%${b.charging ? ' · charging' : ''}` : '—'],
+        ['Wi-Fi', i.ssid && !/unknown/i.test(i.ssid) ? i.ssid : (r1.online() ? 'connected' : 'not connected')],
+        ['IP address', i.ip || '—'],
+        ['Updates over Wi-Fi', i.wifiDebug ? 'on' : 'off'],
         ['Android', i.android || '—'],
-        ['Sistema', i.rom || '—'],
+        ['System', i.rom || '—'],
         ['Launcher', i.version || '—'],
       ].forEach(([k, v]) => {
         const r = document.createElement('div'); r.className = 'row';

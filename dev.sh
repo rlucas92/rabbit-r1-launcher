@@ -1,6 +1,6 @@
 #!/bin/bash
 # Live mode: serves apps/NAME from the Mac on port 8080 and makes it reachable
-# from the R1 as http://localhost:8080 (via USB). On the R1 open "Dev (dal Mac)".
+# from the R1 as http://localhost:8080 (via USB). On the R1 open "Dev (from Mac)".
 # Save the file on the Mac and press "back" + reopen Dev (or reload) to see changes.
 set -euo pipefail
 source "$(dirname "$0")/_adb.sh"

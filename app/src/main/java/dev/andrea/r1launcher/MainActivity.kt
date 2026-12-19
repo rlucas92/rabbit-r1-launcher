@@ -46,7 +46,7 @@ class MainActivity : Activity(), SensorEventListener {
         const val ASSIST_URL = "$ORIGIN/apps/pfrog/index.html"
         /** apps that use a single press themselves; elsewhere a press opens Penguin Frog */
         val BUTTON_APPS = listOf("camera", "gemini", "hello", "pfrog")
-        /** The launcher's photo folders inside Pictures (Memoria counts and cleans only these). */
+        /** The launcher's photo folders inside Pictures (Storage counts and cleans only these). */
         val PHOTO_FOLDERS = listOf("Rullino")
         /** set by a page while it needs the side button (e.g. to confirm in a menu); reset on every page */
         @Volatile var pageWantsButton = false
@@ -162,7 +162,7 @@ class MainActivity : Activity(), SensorEventListener {
 
         requestRuntimePermissions()
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.language = Locale.ITALIAN
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale.US
         }
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
 
@@ -417,17 +417,17 @@ class MainActivity : Activity(), SensorEventListener {
         openPanel(row)
     }
 
-    /** Hold the side button: Spegni / Riavvia / Sleep / Annulla, in the same style as the menu. */
+    /** Hold the side button: Power off / Restart / Sleep / Cancel, in the same style as the menu. */
     private fun showPowerMenu() {
         val row = dock.findViewWithTag<android.widget.LinearLayout>("row")
         row.removeAllViews(); dockActions.clear()
         fun add(pixel: String, name: String, go: () -> Unit) { dockActions.add(go); row.addView(dockItem(pixel, name, go)) }
         val svc = KeyBus.service
-        add("octagon-times", "Spegni") { svc?.powerAction("shutdown") ?: r1Vibrate(80) }
-        add("refresh", "Riavvia") { svc?.powerAction("reboot") ?: r1Vibrate(80) }
+        add("octagon-times", "Power off") { svc?.powerAction("shutdown") ?: r1Vibrate(80) }
+        add("refresh", "Restart") { svc?.powerAction("reboot") ?: r1Vibrate(80) }
         add("moon", "Sleep") { sleepNow() }
-        add("times", "Annulla") { }
-        dockSel = dockActions.size - 1          // "Annulla" selected: nothing happens by mistake
+        add("times", "Cancel") { }
+        dockSel = dockActions.size - 1          // "Cancel" selected: nothing happens by mistake
         openPanel(row)
     }
 
@@ -531,7 +531,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(View(context).apply { tag = "line"; setBackgroundColor(0xFF00A1FF.toInt())
                 layoutParams = android.widget.LinearLayout.LayoutParams(-1, 2).apply { bottomMargin = 10 } })
             addView(tv("text", vt323, 28f, 0xFFFFFFFF.toInt(), 2).apply { layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2) })
-            // swipe up: follows the finger and leaves upwards; tap: opens Notifiche. The touch never reaches the app below.
+            // swipe up: follows the finger and leaves upwards; tap: opens Notifications. The touch never reaches the app below.
             var y0 = 0f; var dy = 0f
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
@@ -565,7 +565,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun onNotification(type: String, item: JSONObject) {
         emit(type, item)
         if (type != "notification") return
-        // the home and the "notifiche" app show them themselves: only the sound there
+        // the home and the notifications app show them themselves: only the sound there
         if (web.url?.contains("/apps/notifiche/") == true || web.url?.startsWith(HOME_URL) == true) { ding(); return }
         (banner.findViewWithTag<android.widget.TextView>("app")).text = item.optString("app")
         (banner.findViewWithTag<android.widget.TextView>("title")).text = item.optString("title")
@@ -612,7 +612,7 @@ class MainActivity : Activity(), SensorEventListener {
         runCatching { stopLockTask() }
         AdminReceiver.releaseKioskPolicies(this)
         window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-        android.widget.Toast.makeText(this, "Kiosk disattivato fino al prossimo riavvio", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Kiosk off until next restart", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private val exitRunnable = Runnable { exitKiosk() }
@@ -895,7 +895,7 @@ class MainActivity : Activity(), SensorEventListener {
         emit("button", JSONObject().put("type", type))
     }
 
-    /** Double press: screen off (needs the accessibility service "R1 Launcher: tasto laterale"). */
+    /** Double press: screen off (needs the accessibility service "R1 Launcher: side button"). */
     private fun sleepNow() {
         hideDock()
         if (KeyBus.service?.sleepNow() != true) r1Vibrate(80)
@@ -1037,7 +1037,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         /** Like savePhoto, and writes EXIF metadata (date, camera, film name, and the GPS position when
-         *  "Posizione nelle foto" is on and a fix less than 2 minutes old exists: never an old one). */
+         *  "Location in photos" is on and a fix less than 2 minutes old exists: never an old one). */
         @JavascriptInterface fun savePhotoMeta(folder: String, name: String, base64: String, description: String): String {
             val safeFolder = folder.replace(Regex("[^A-Za-z0-9_-]"), "")
             val safeName = name.replace(Regex("[^A-Za-z0-9_.-]"), "")
@@ -1119,7 +1119,7 @@ class MainActivity : Activity(), SensorEventListener {
             val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
                 .apply { clipData = android.content.ClipData.newRawUri("", uri) }   // so the share sheet may show the preview
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            main.post { startActivity(Intent.createChooser(send, "Condividi foto")) }
+            main.post { startActivity(Intent.createChooser(send, "Share photo")) }
         }
 
         /** Switches on the Wi-Fi photo page (it stays on until stopPhotoServer or 30 min unused);
@@ -1150,7 +1150,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
             return ok
         }
-        // ── Memoria (Settings): free space, what takes it, and freeing some
+        // ── Storage (Settings): free space, what takes it, and freeing some
         private fun sizeOf(f: File): Long = if (f.isDirectory) (f.listFiles()?.sumOf { sizeOf(it) } ?: 0L) else f.length()
         private fun cacheDirs(): List<File> = listOf(cacheDir, codeCacheDir) + listOf("Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage", "Service Worker/ScriptCache")
             .map { File(dataDir, "app_webview/Default/$it") }
@@ -1204,11 +1204,11 @@ class MainActivity : Activity(), SensorEventListener {
             return JSONObject().put("count", n).put("bytes", b).toString()
         }
 
-        // ── Aggiorna via Wi-Fi (see WifiDebug)
+        // ── Update over Wi-Fi (see WifiDebug)
         @JavascriptInterface fun wifiUpdateStatus(): String { WifiDebug.check(this@MainActivity); return WifiDebug.status(this@MainActivity).toString() }
         @JavascriptInterface fun wifiUpdateSetHome(): Boolean = WifiDebug.setHome(this@MainActivity)
         @JavascriptInterface fun wifiUpdateStart(): String = WifiDebug.start(this@MainActivity) ?: ""
-        @JavascriptInterface fun wifiUpdateStop() = WifiDebug.stop(this@MainActivity, "Spegni ora")
+        @JavascriptInterface fun wifiUpdateStop() = WifiDebug.stop(this@MainActivity, "Power off now")
 
         /** Photos of a folder, newest first. */
         @JavascriptInterface fun listPhotos(folder: String): String {
