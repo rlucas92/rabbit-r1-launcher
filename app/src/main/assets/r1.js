@@ -51,17 +51,19 @@
     // Rooms (Home Assistant areas): the lights and switches that have an area. The launcher only switches
     // what haAreas() listed, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
-    //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims }] }], noArea } | { error }
+    //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
+    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea } | { error }
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
-    //   r1.haSet(entityId, 'turn_on' | 'turn_off', brightnessPercent) -> Promise<{ ok } | { error }>
+    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>
+    //     data, for a light being turned on: { brightness_pct: 1-100, color_temp_kelvin, hs_color: [hue, saturation] }
     haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', { areas: JSON.parse(JSON.stringify(fakeHouse)) })); },
     haUnwatch() { N && N.haUnwatch(); },
-    haSet(entity, action, brightness = 0) {
-      if (!N) return Promise.resolve(fakeSet(entity, action, brightness));
+    haSet(entity, action, data = {}) {
+      if (!N) return Promise.resolve(fakeSet(entity, action, data));
       return new Promise(res => {
         const id = Math.floor(Math.random() * 2e9);
         const off = r1.on('ha', e => { if (e.id === id) { off(); res(e); } });
-        N.haSet(id, String(entity), String(action), brightness | 0);
+        N.haSet(id, String(entity), String(action), JSON.stringify(data));
       });
     },
     // The home deck shows mini-apps as pages, one after the other (DECK in assets/home/index.html).
@@ -169,18 +171,21 @@
   // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
   const fakeHouse = [
     { id: 'living_room', name: 'Living room', entities: [
-      { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true },
+      { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
+        kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
       { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false } ] },
     { id: 'pond', name: 'Pond', entities: [
       { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
       { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },
   ];
-  function fakeSet(entity, action, brightness) {
+  function fakeSet(entity, action, data) {
     const e = fakeHouse.flatMap(a => a.entities).find(e => e.id === entity);
     if (!e) return { error: "Not one of the house's lights or switches" };
     e.state = action === 'turn_on' ? 'on' : 'off';
-    if (brightness) e.brightness = brightness * 2.55;
+    if (data.brightness_pct) e.brightness = data.brightness_pct * 2.55;
+    if (data.color_temp_kelvin) e.kelvin = data.color_temp_kelvin;
+    if (data.hs_color) e.hue = data.hs_color[0];
     r1.haWatch();
     return { ok: true };
   }

@@ -35,7 +35,9 @@ object HomeAssistant {
 
     /**
      * One small answer holds every room:
-     * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims }] }], no_area: [entity ids] }
+     * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims, modes, kelvin, min_kelvin,
+     *   max_kelvin, hue, members }] }], no_area: [entity ids] }
+     * modes are the light's supported colour modes; members are the lights a light group is made of.
      */
     private val AREAS = """
 {%- set out = namespace(areas=[]) -%}
@@ -45,7 +47,13 @@ object HomeAssistant {
   {%- for s in (states.light | list + states.switch | list) | sort(attribute='name') if s.entity_id in ids and not is_hidden_entity(s.entity_id) -%}
     {%- set room.entities = room.entities + [{'id': s.entity_id, 'name': s.name, 'state': s.state,
         'brightness': s.attributes.get('brightness'),
-        'dims': s.attributes.get('supported_color_modes', ['onoff']) != ['onoff']}] -%}
+        'dims': s.attributes.get('supported_color_modes', ['onoff']) != ['onoff'],
+        'modes': s.attributes.get('supported_color_modes', []),
+        'kelvin': s.attributes.get('color_temp_kelvin'),
+        'min_kelvin': s.attributes.get('min_color_temp_kelvin'),
+        'max_kelvin': s.attributes.get('max_color_temp_kelvin'),
+        'hue': (s.attributes.get('hs_color') or [none])[0],
+        'members': s.attributes.get('entity_id', [])}] -%}
   {%- endfor -%}
   {%- if room.entities -%}
     {%- set out.areas = out.areas + [{'id': a, 'name': area_name(a), 'entities': room.entities}] -%}
@@ -76,14 +84,22 @@ object HomeAssistant {
     fun unwatch() { watch?.end(); watch = null }
 
     /**
-     * [action] is turn_on or turn_off; [brightness] is 1 to 100 for a light being turned on, 0 to
-     * leave it as it is. [done] gets { ok } or { error }.
+     * [action] is turn_on or turn_off. [asked] is JSON; for a light being turned on it may hold
+     * brightness_pct (1 to 100), color_temp_kelvin (1000 to 12000) and hs_color ([hue 0 to 360,
+     * saturation 0 to 100]). Anything else in it is dropped. [done] gets { ok } or { error }.
      */
-    fun set(entity: String, action: String, brightness: Int, done: (JSONObject) -> Unit) {
+    fun set(entity: String, action: String, asked: String, done: (JSONObject) -> Unit) {
         val domain = entity.substringBefore('.')
         if (entity !in listed || domain !in setOf("light", "switch") || action !in ACTIONS) { done(error("Not one of the house's lights or switches")); return }
         val data = JSONObject()
-        if (domain == "light" && action == "turn_on" && brightness in 1..100) data.put("brightness_pct", brightness)
+        if (domain == "light" && action == "turn_on") runCatching { JSONObject(asked) }.getOrNull()?.let { a ->
+            a.optInt("brightness_pct").takeIf { it in 1..100 }?.let { data.put("brightness_pct", it) }
+            a.optInt("color_temp_kelvin").takeIf { it in 1000..12000 }?.let { data.put("color_temp_kelvin", it) }
+            a.optJSONArray("hs_color")?.takeIf { it.length() == 2 }?.let { hs ->
+                val hue = hs.optDouble(0, -1.0); val saturation = hs.optDouble(1, -1.0)
+                if (hue in 0.0..360.0 && saturation in 0.0..100.0) data.put("hs_color", JSONArray().put(hue).put(saturation))
+            }
+        }
         val w = watch
         if (w == null || !w.call(domain, action, entity, data, done)) done(error("I can't reach Home Assistant"))
     }

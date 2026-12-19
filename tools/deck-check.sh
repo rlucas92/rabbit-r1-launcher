@@ -17,6 +17,7 @@ node r1-eval.mjs 'sel = -1, notifs = [], render(), 0' >/dev/null      # no cards
 expect 0 "the home screen opens on the clock"
 turn 108; expect 1 "a click down flips to Penguin Frog"
 turn 108; expect 2 "another flips to Rooms"
-turn 103; expect 1 "a click up flips back to Penguin Frog"
+node r1-eval.mjs 'frames[1].contentWindow.eval("sel = 0, render(), 0")' >/dev/null      # at the top of the room page, so one click leaves it
+turn 103; expect 1 "a click up from the top of Rooms flips back to Penguin Frog"
 turn 103; expect 0 "and back to the clock"
 turn 103; expect 0 "the clock is the first page: a click up stays"

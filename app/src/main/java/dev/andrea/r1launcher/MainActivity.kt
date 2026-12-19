@@ -1259,8 +1259,8 @@ class MainActivity : Activity(), SensorEventListener {
         // "ha-areas" event; the answer to haSet comes back as an "ha" event with the same id
         @JavascriptInterface fun haWatch() { HomeAssistant.watch(this@MainActivity) { emit("ha-areas", it) } }
         @JavascriptInterface fun haUnwatch() { HomeAssistant.unwatch() }
-        @JavascriptInterface fun haSet(id: Int, entity: String, action: String, brightness: Int) {
-            HomeAssistant.set(entity, action, brightness) { emit("ha", it.put("id", id)) }
+        @JavascriptInterface fun haSet(id: Int, entity: String, action: String, data: String) {
+            HomeAssistant.set(entity, action, data) { emit("ha", it.put("id", id)) }
         }
         /** The app menu, as a swipe up from the bottom edge opens it: the wheel moves in it, a press opens. */
         @JavascriptInterface fun showApps() { main.post { showDock() } }
