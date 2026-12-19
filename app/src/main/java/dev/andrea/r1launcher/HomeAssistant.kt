@@ -1,0 +1,167 @@
+package dev.andrea.r1launcher
+
+import android.content.Context
+import android.util.Log
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The lights and switches of the house, by Home Assistant area, for the "Rooms" pages.
+ *
+ * While a Rooms page is in front, one WebSocket connection stays open
+ * (https://developers.home-assistant.io/docs/api/websocket/). Home Assistant renders [AREAS] and
+ * sends the result again each time a light or switch changes, so the page needs no polling.
+ * The address and the token are the ones [Assist] keeps; neither is ever handed to a page or logged.
+ *
+ * A page can only turn on or off what the last list held: the lights and switches that have an
+ * area, are not hidden and are not a device's settings (entity category "config" or "diagnostic",
+ * such as a voice satellite's mute switch). Nothing else in Home Assistant can be reached from a page.
+ */
+object HomeAssistant {
+    private const val TAG = "R1House"
+    private val client by lazy { OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build() }
+    private val listed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val ACTIONS = setOf("turn_on", "turn_off")
+    private const val REGISTRY_ID = 1           // the entity registry, asked once: it says which entities are settings
+    private const val LIST_ID = 2               // the render_template subscription
+
+    /**
+     * One small answer holds every room:
+     * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims }] }], no_area: [entity ids] }
+     */
+    private val AREAS = """
+{%- set out = namespace(areas=[]) -%}
+{%- for a in areas() -%}
+  {%- set ids = area_entities(a) -%}
+  {%- set room = namespace(entities=[]) -%}
+  {%- for s in (states.light | list + states.switch | list) | sort(attribute='name') if s.entity_id in ids and not is_hidden_entity(s.entity_id) -%}
+    {%- set room.entities = room.entities + [{'id': s.entity_id, 'name': s.name, 'state': s.state,
+        'brightness': s.attributes.get('brightness'),
+        'dims': s.attributes.get('supported_color_modes', ['onoff']) != ['onoff']}] -%}
+  {%- endfor -%}
+  {%- if room.entities -%}
+    {%- set out.areas = out.areas + [{'id': a, 'name': area_name(a), 'entities': room.entities}] -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- set loose = namespace(ids=[]) -%}
+{%- for s in (states.light | list + states.switch | list) if area_id(s.entity_id) is none and not is_hidden_entity(s.entity_id) -%}
+  {%- set loose.ids = loose.ids + [s.entity_id] -%}
+{%- endfor -%}
+{{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids} | to_json }}"""
+
+    @Volatile private var watch: Watch? = null
+
+    /**
+     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea } now and after every
+     * change (noArea: how many lights and switches have no area, so no page), or { error } when the
+     * house cannot be read; after an error the connection is closed.
+     */
+    fun watch(ctx: Context, emit: (JSONObject) -> Unit) {
+        unwatch()
+        val (url, token) = Assist.hub(ctx.applicationContext) ?: run { emit(error("Home Assistant is not set up")); return }
+        val w = Watch(token, emit)
+        watch = w
+        w.ws = runCatching { client.newWebSocket(Request.Builder().url(url.replaceFirst("http", "ws") + "/api/websocket").build(), w) }
+            .getOrElse { w.fail("The Home Assistant address is not valid"); return }
+    }
+
+    fun unwatch() { watch?.end(); watch = null }
+
+    /**
+     * [action] is turn_on or turn_off; [brightness] is 1 to 100 for a light being turned on, 0 to
+     * leave it as it is. [done] gets { ok } or { error }.
+     */
+    fun set(entity: String, action: String, brightness: Int, done: (JSONObject) -> Unit) {
+        val domain = entity.substringBefore('.')
+        if (entity !in listed || domain !in setOf("light", "switch") || action !in ACTIONS) { done(error("Not one of the house's lights or switches")); return }
+        val data = JSONObject()
+        if (domain == "light" && action == "turn_on" && brightness in 1..100) data.put("brightness_pct", brightness)
+        val w = watch
+        if (w == null || !w.call(domain, action, entity, data, done)) done(error("I can't reach Home Assistant"))
+    }
+
+    private fun error(message: String) = JSONObject().put("error", message)
+
+    private class Watch(val token: String, val emit: (JSONObject) -> Unit) : WebSocketListener() {
+        @Volatile private var over = false
+        @Volatile var ws: WebSocket? = null
+        private val nextId = AtomicInteger(LIST_ID + 1)
+        private val waiting = ConcurrentHashMap<Int, (JSONObject) -> Unit>()
+        private val settings = HashSet<String>()         // entities with a category: a device's settings and readings
+
+        fun end() { over = true; runCatching { ws?.close(1000, null) } }
+
+        fun fail(message: String) { if (!over) { end(); emit(error(message)) } }
+
+        fun call(domain: String, service: String, entity: String, data: JSONObject, done: (JSONObject) -> Unit): Boolean {
+            val id = nextId.getAndIncrement()
+            waiting[id] = done
+            val sent = !over && ws?.send(JSONObject().put("id", id).put("type", "call_service").put("domain", domain).put("service", service)
+                .put("service_data", data).put("target", JSONObject().put("entity_id", entity)).toString()) == true
+            if (!sent) waiting.remove(id)
+            return sent
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            if (over) return
+            val m = runCatching { JSONObject(text) }.getOrNull() ?: return
+            when (m.optString("type")) {
+                "auth_required" -> webSocket.send(JSONObject().put("type", "auth").put("access_token", token).toString())
+                "auth_invalid" -> fail("Home Assistant refused the token")
+                "auth_ok" -> webSocket.send(JSONObject().put("id", REGISTRY_ID).put("type", "config/entity_registry/list").toString())
+                "event" -> if (m.optInt("id") == LIST_ID) onAreas(m.optJSONObject("event")?.opt("result"))
+                "result" -> {
+                    val refused = if (m.optBoolean("success", true)) null
+                        else m.optJSONObject("error")?.optString("message").orEmpty().ifBlank { "Home Assistant refused that" }
+                    when (m.optInt("id")) {
+                        REGISTRY_ID -> {
+                            if (refused != null) { fail(refused); return }
+                            m.optJSONArray("result")?.let { es ->
+                                for (i in 0 until es.length()) es.optJSONObject(i)?.let { if (!it.isNull("entity_category")) settings.add(it.optString("entity_id")) }
+                            }
+                            webSocket.send(JSONObject().put("id", LIST_ID).put("type", "render_template").put("template", AREAS).toString())
+                        }
+                        LIST_ID -> if (refused != null) fail(refused)
+                        else -> waiting.remove(m.optInt("id"))?.invoke(if (refused == null) JSONObject().put("ok", true) else error(refused))
+                    }
+                }
+            }
+        }
+
+        /** Home Assistant hands the rendered text over as it is, or already read as an object. Settings are left out here. */
+        private fun onAreas(result: Any?) {
+            val house = runCatching { result as? JSONObject ?: JSONObject(result.toString()) }.getOrNull()
+                ?: run { fail("Home Assistant gave an answer I don't understand"); return }
+            val ids = HashSet<String>()
+            val areas = JSONArray()
+            val all = house.optJSONArray("areas") ?: JSONArray()
+            for (a in 0 until all.length()) {
+                val area = all.optJSONObject(a) ?: continue
+                val kept = JSONArray()
+                val es = area.optJSONArray("entities") ?: JSONArray()
+                for (e in 0 until es.length()) es.optJSONObject(e)?.let { if (it.optString("id") !in settings) { kept.put(it); ids.add(it.optString("id")) } }
+                if (kept.length() > 0) areas.put(area.put("entities", kept))
+            }
+            val loose = house.optJSONArray("no_area") ?: JSONArray()
+            val noArea = (0 until loose.length()).count { loose.optString(it) !in settings }
+            listed.retainAll(ids); listed.addAll(ids)
+            emit(JSONObject().put("areas", areas).put("noArea", noArea))
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            if (over) return
+            Log.w(TAG, "connection failed: ${t.javaClass.simpleName}")      // the class only: never the address or the token
+            fail("I can't reach Home Assistant")
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = fail("Home Assistant closed the connection")
+    }
+}

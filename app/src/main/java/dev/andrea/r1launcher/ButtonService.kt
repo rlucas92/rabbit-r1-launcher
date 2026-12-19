@@ -182,10 +182,10 @@ fun wheelDir(e: KeyEvent): String? {
 /** How long after the screen goes off a shake still wakes it. Longer drains the battery faster: the processor stays awake. */
 const val SHAKE_WINDOW_MS = 10 * 60_000L
 /** How far from still (m/s² away from gravity) counts as a jolt. Lower is more sensitive. */
-const val SHAKE_FORCE = 6f
+const val SHAKE_FORCE = 4.5f
 /** This many jolts within SHAKE_SPAN_MS is a shake. */
 const val SHAKE_JOLTS = 3
-const val SHAKE_SPAN_MS = 800L
+const val SHAKE_SPAN_MS = 1000L
 /** Ignored after the screen goes off: the movement of putting the R1 down. */
 const val SHAKE_SETTLE_MS = 1500L
 const val ACTION_WAKE = "dev.andrea.r1launcher.WAKE"

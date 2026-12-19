@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<script src="https://appassets.androidplatform.net/assets/r1.js"></script>
+<link rel="stylesheet" href="https://appassets.androidplatform.net/assets/ui/ui.css">
+<style>
+  /* The look of this page: change the colours here. Sizes are screen pixels (480 x 640). */
+  :root { --accent: #ff5a00; --lit: #ffd23c; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 30px 30px 0; }
+  header h1 { margin: 0; font-family: var(--title); font-size: 16px; line-height: 1.5; color: var(--accent); font-weight: normal;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #count { flex: none; font-size: 28px; line-height: 1; color: var(--dim); }
+  #count.bad { color: #ff4d4d; }
+  #tiles { position: absolute; top: 76px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 8px 30px 24px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+  /* one light or switch. off: an outline. on: filled. */
+  .tile { height: 156px; min-width: 0; padding: 10px; border: 2px solid var(--dim); border-radius: 10px; color: var(--dim);
+    display: flex; flex-direction: column; justify-content: space-between; }
+  .tile .name { font-size: 28px; line-height: 1; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile .state { font-family: var(--title); font-size: 16px; line-height: 1.5; text-transform: uppercase; }
+  .tile .bar { height: 8px; margin-top: 6px; background: #333; visibility: hidden; }
+  .tile.dims .bar { visibility: visible; }
+  .tile .bar i { display: block; height: 100%; background: var(--dim); }
+  .tile.on { background: var(--lit); border-color: var(--lit); color: #000; }
+  .tile.on .bar { background: rgba(0, 0, 0, .25); }
+  .tile.on .bar i { background: #000; }
+  .tile.away { border-style: dashed; }
+  .tile.sel { outline: 4px solid #fff; outline-offset: 2px; }      /* where the wheel is */
+  #note { position: absolute; top: 120px; left: 30px; right: 30px; font-size: 28px; line-height: 1.15; color: var(--dim); }
+</style>
+</head>
+<body>
+<header><h1 id="name"></h1><span id="count"></span></header>
+<div id="tiles"></div>
+<div id="note"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STEP = 10;              // percent of brightness for one click of the wheel
+const RETRY_MS = 5000;        // how often to try again while the house cannot be reached
+const SETTLE_MS = 700;        // after a change is sent, the house's answer waits this long: it may still hold the old state
+const FLIP_REST_MS = 250;     // after a change of room the wheel rests, so one flick does not skip a room
+
+let areas = [], room = 0, sel = 0;
+let front = !r1.inDeck;       // in the home deck this page waits for 'resume'; opened by itself it starts at once
+let problem = '', noArea = 0, latest = null, settleTimer = 0, flippedAt = 0;
+
+const here = () => areas[room];
+const picked = () => here()?.entities[sel];
+/** brightness in percent; a light that is on with no brightness (on/off only) counts as 100 */
+const percent = e => e.state !== 'on' ? 0 : e.brightness == null ? 100 : Math.max(1, Math.round(e.brightness / 2.55));
+/** "Living room Lamp" on the Living room page is just "Lamp" */
+const short = (name, area) => name.toLowerCase().startsWith(area.toLowerCase() + ' ') ? name.slice(area.length + 1) : name;
+
+function render() {
+  const a = here();
+  $('name').textContent = a ? a.name : 'Rooms';
+  $('count').className = '';
+  $('count').textContent = a ? `${a.entities.filter(e => e.state === 'on').length} on` : '';
+  $('note').textContent = a || !latest ? '' : problem || 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
+    + (noArea ? `${noArea} of yours ${noArea > 1 ? 'have' : 'has'} no area yet.` : 'Home Assistant has no lights or switches yet.');
+  $('tiles').innerHTML = '';
+  (a ? a.entities : []).forEach((e, i) => {
+    const t = document.createElement('div');
+    const away = e.state === 'unavailable';
+    t.className = 'tile' + (e.state === 'on' ? ' on' : '') + (e.dims ? ' dims' : '') + (away ? ' away' : '') + (i === sel ? ' sel' : '');
+    t.innerHTML = '<div class="name"></div><div><div class="state"></div><div class="bar"><i></i></div></div>';
+    t.querySelector('.name').textContent = short(e.name, a.name);
+    t.querySelector('.state').textContent = away ? 'away' : e.state !== 'on' ? 'off' : e.dims ? percent(e) + '%' : 'on';
+    t.querySelector('.bar i').style.width = percent(e) + '%';
+    t.onclick = () => { sel = i; toggle(); };
+    $('tiles').appendChild(t);
+  });
+  $('tiles').children[sel]?.scrollIntoView({ block: 'nearest' });
+  r1.deckPages(Math.max(1, areas.length), room);
+}
+
+// the house as Home Assistant has it: now, and again after every change
+r1.on('ha-areas', r => { latest = r; if (!settleTimer) apply(); });
+function apply() {
+  settleTimer = 0;
+  const r = latest; if (!r) return;
+  const keep = here()?.id;
+  problem = r.error || ''; noArea = r.noArea || 0;
+  areas = JSON.parse(JSON.stringify(r.areas || []));    // a copy: what a press shows at once must not change the house's own answer
+  room = Math.max(0, areas.findIndex(a => a.id === keep));
+  sel = Math.max(0, Math.min(sel, (here()?.entities.length || 1) - 1));
+  render();
+}
+/** What was just done is shown at once; the house's own answer replaces it after SETTLE_MS. */
+function settle() { clearTimeout(settleTimer); settleTimer = setTimeout(apply, SETTLE_MS); }
+
+async function send(e, action, brightness = 0) {
+  settle(); render();
+  const r = await r1.haSet(e.id, action, brightness);
+  if (r.error) { apply(); $('count').className = 'bad'; $('count').textContent = 'no answer'; console.log('rooms: ' + r.error); }
+}
+
+function toggle() {
+  const e = picked();
+  if (!e || e.state === 'unavailable') return;
+  r1.vibrate(15);
+  e.state = e.state === 'on' ? 'off' : 'on';
+  send(e, 'turn_' + e.state);
+}
+
+// hold the button and turn: brighter or dimmer, in steps; one command goes out when the wheel rests
+let dimTimer = 0;
+function dim(dir) {
+  const e = picked();
+  if (!e || !e.dims || e.state === 'unavailable') return;
+  const p = Math.max(0, Math.min(100, Math.round(percent(e) / STEP) * STEP + (dir === 'up' ? STEP : -STEP)));
+  e.state = p ? 'on' : 'off'; e.brightness = p * 2.55;
+  settle(); r1.vibrate(8); render();
+  clearTimeout(dimTimer);
+  dimTimer = setTimeout(() => send(e, p ? 'turn_on' : 'turn_off', p), 200);
+}
+
+// the wheel walks the tiles, then the rooms, then leaves for the next page of the home deck
+r1.on('wheel', e => {
+  if (e.held) return dim(e.dir);
+  if (Date.now() - flippedAt < FLIP_REST_MS) return;
+  const d = e.dir === 'down' ? 1 : -1, n = here()?.entities.length || 0;
+  if (sel + d >= 0 && sel + d < n) { sel += d; r1.vibrate(8); return render(); }
+  if (areas[room + d]) return go(room + d, d > 0 ? 0 : areas[room + d].entities.length - 1);
+  r1.deck(d > 0 ? 'next' : 'prev');
+});
+function go(toRoom, toTile) { room = toRoom; sel = toTile; flippedAt = Date.now(); r1.vibrate(8); render(); }
+r1.on('button', e => { if (e.type === 'press') toggle(); });
+$('name').onclick = () => { if (areas.length > 1) go((room + 1) % areas.length, 0); };     // by touch: tap the name for the next room
+
+// in front: watch the house. Away (another page, or the screen off): stop, to save the battery
+r1.on('resume', e => {
+  front = true;
+  if (e && e.from === 'prev') { room = 0; sel = 0; }
+  else if (e && e.from === 'next' && areas.length) { room = areas.length - 1; sel = here().entities.length - 1; }
+  render(); r1.haWatch();
+});
+r1.on('pause', () => { front = false; r1.haUnwatch(); });
+setInterval(() => { if (front && problem) r1.haWatch(); }, RETRY_MS);
+render(); if (front) r1.haWatch();
+</script>
+</body>
+</html>

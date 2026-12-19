@@ -3,5 +3,6 @@
   "icon": "🐸",
   "description": "Talk to the house · hold the button and speak",
   "pixel": "robot",
-  "order": 1
+  "order": 1,
+  "deck": true
 }

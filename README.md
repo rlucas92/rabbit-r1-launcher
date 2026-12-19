@@ -73,7 +73,12 @@ The screenshots show the original Italian labels; the app itself is now in Engli
 - **Penguin Frog** (this fork): a push-to-talk voice remote for [Home Assistant](https://www.home-assistant.io/).
   Hold the side button, speak, release: the command runs through Home Assistant's preferred
   [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
-  spoken on the R1. A press anywhere else opens it. See [Penguin Frog](#penguin-frog-home-assistant).
+  spoken on the R1. A press in another app opens it. See [Penguin Frog](#penguin-frog-home-assistant).
+- **Home deck** (this fork): the home screen is a deck of pages that the wheel flips: the clock, Penguin Frog,
+  then **Rooms**, one page per Home Assistant area with a tile for each light and switch. On a page the wheel
+  walks the tiles (or the notifications) and, past the end, flips on; past the last page it opens the app menu.
+  A press switches the selected tile. Hold the button and turn the wheel to dim the selected light. Hold the
+  button alone to talk to Penguin Frog from any page. See [The home deck and Rooms](#the-home-deck-and-rooms).
 - **Compass**: pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
   from walking: the GPS course, or the line between two GPS fixes far enough apart for their error (about
@@ -247,7 +252,7 @@ This part was added in this fork and was built on **CipherOS 7.0 (Android 16)**,
    `http://homeassistant.local:8123`) and the token. Both are stored on the R1 only, encrypted. Asked this
    way the token is typed hidden. `./ha-setup.sh <address> <token>` also works, but leaves the token in
    your shell history.
-4. Open **Penguin Frog** (a press of the side button), hold the button, speak, release.
+4. On the home screen, hold the side button, speak, release. Penguin Frog comes to the front while you hold.
 
 What it is not: Home Assistant does not see the R1 as a satellite device, so there is no wake word, no
 announcements or timers on the R1, and the command carries no room. Home Assistant on a home network is
@@ -261,6 +266,39 @@ plays), then `./push-app.sh pfrog`.
 To test without Home Assistant: `python3 tools/fake-ha.py`, `adb reverse tcp:8123 tcp:8123`, then
 `HA_URL=http://localhost:8123 HA_TOKEN=test ./ha-setup.sh`. It plays your own recording back, which checks
 the button, the microphone and the speaker.
+
+#### The home deck and Rooms
+
+| On the home screen | What it does |
+|---|---|
+| Turn the wheel | Walks what is on the page (notifications, his words, tiles). Past the end: the next page. Past the last page: the app menu |
+| Press | The selected notification opens; the selected tile turns on or off. On the clock with nothing selected: Penguin Frog |
+| Hold | Talk to Penguin Frog. He listens from the first moment. After his answer the page you were on comes back |
+| Hold and turn | Dims the selected light, 10% a click. Start turning soon after pressing: the hold becomes a dim, not a command |
+| Double press | Sleep, as everywhere |
+
+**Rooms** shows what Home Assistant has: each
+[area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light or switch is a page.
+Hidden entities are left out, and so are a device's settings (entity category "config" or "diagnostic", such
+as a voice satellite's mute switch). To keep something else off the page, hide the entity in Home Assistant.
+While a room is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
+as it happens; it closes when you flip away or the screen goes off.
+
+A page can only turn on or off the lights and switches in that list. The address and the token stay in the
+native part of the launcher, as for Penguin Frog.
+
+To change the deck, edit `DECK` in `app/src/main/assets/home/index.html` (folder names from `apps/`) and
+rebuild. A page of the deck is an ordinary mini-app that calls `r1.deck('next' | 'prev')` when the wheel passes
+its ends, and has `"deck": true` in its manifest so the app menu opens it in the deck. To restyle Rooms, edit
+`apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms` and go back to the home screen.
+
+`tools/deck-check.sh` turns the real wheel device over USB and checks which page comes to the front; it never
+presses. `node tools/r1-eval.mjs '<expression>'` runs JavaScript in the launcher's page on the R1, to look at
+what a page holds.
+
+Limits: Rooms has lights and switches only (no scenes, covers, fans or media players). Every press on the
+home deck starts the microphone for a moment, because a press may be the start of a hold. Dimming has been
+tried with a stand-in light only: no dimmable light was on the hub it was built against.
 
 On CipherOS two things differ from the GSI: pick a WebView once with
 `adb shell cmd webviewupdate set-webview-implementation com.android.webview` (without it the launcher
@@ -329,7 +367,9 @@ native sizes (multiples of 8 px for Press Start 2P) so it stays crisp.
 | Photos | `r1.savePhoto(…)`, `r1.savePhotoAsync(…)` → Promise, `r1.photos(folder)`, `r1.deletePhoto(folder, name)`, `r1.sharePhoto(folder, name)`, `r1.shareTargets()`, `r1.sharePhotoTo(folder, name, pkg, cls)` |
 | Wi-Fi share | `r1.startPhotoServer(folder)` → URL + QR, `r1.stopPhotoServer()`, `r1.photoServerState()` |
 | Settings | `r1.openWifiSettings()`, `r1.openSettings()`, `r1.buttonServiceActive()`, `r1.openAccessibilitySettings()`, `r1.freeSpace()`, `r1.storageInfo()`, `r1.clearCache()` → Promise, `r1.wifiUpdateStatus()` |
-| Page controls | `r1.captureButton(on)` (side button to the page), `r1.captureBack(on)` (back / edge swipe to the page, e.g. to close a menu) |
+| Page controls | `r1.captureButton(on)` (side button to the page), `r1.captureBack(on)` (back / edge swipe to the page, e.g. to close a menu), `r1.captureHold(on)` (a held button to the page: `down` and `up`, no power menu) |
+| Home Assistant | `r1.assistStatus()`, `r1.assistStart()`, `r1.assistStop()`, `r1.assistCancel()` with `assist` events; `r1.haWatch()` / `r1.haUnwatch()` with `ha-areas` events `{areas, noArea}` or `{error}`; `r1.haSet(entityId, 'turn_on' \| 'turn_off', brightnessPercent)` → Promise |
+| Home deck | `r1.inDeck`, `r1.deck('next' \| 'prev')`, `r1.deckPages(count, index)`, `r1.showApps()`; the deck sends `resume` `{from}` and `pause` to its pages |
 | Camera / mic | standard `navigator.mediaDevices.getUserMedia()` |
 
 See `app/src/main/assets/r1.js` for exact signatures. In a desktop browser `r1` is simulated from
@@ -347,11 +387,14 @@ adb shell am start -n dev.andrea.r1launcher/.MainActivity -a dev.andrea.r1launch
 app/src/main/java/…/MainActivity.kt   WebView, bridge, menu, power menu, back gesture
 app/src/main/java/…/SideButton.kt      press / double / hold logic
 app/src/main/java/…/ButtonService.kt   accessibility service (side button everywhere, power actions)
+app/src/main/java/…/Assist.kt          Penguin Frog: one voice command through Home Assistant's Assist pipeline
+app/src/main/java/…/HomeAssistant.kt   Rooms: lights and switches by area, over Home Assistant's WebSocket API
 app/src/main/java/…/NotifService.kt    notification listener (+ demo mode)
 app/src/main/java/…/GmailWatcher.kt    Gmail over IMAP
 app/src/main/java/…/PhotoServer.kt     Wi-Fi photo page (http + https with a local CA)
 app/src/main/assets/                   home, r1.js, ui.css, fonts, icons, phone web gallery
-apps/                                  mini-apps (camera, rullino, notifiche, impostazioni, gmail, hello)
+apps/                                  mini-apps (camera, rullino, notifiche, impostazioni, gmail, hello, pfrog, rooms)
+tools/                                 stand-in Home Assistant, deck check, page eval over USB
 *.sh                                   build, push, kiosk, button remap, live dev
 ```
 

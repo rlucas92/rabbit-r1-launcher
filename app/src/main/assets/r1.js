@@ -48,6 +48,31 @@
     assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
     assistForget() { N && N.assistForget(); },
     captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
+    // Rooms (Home Assistant areas): the lights and switches that have an area. The launcher only switches
+    // what haAreas() listed, and keeps the address and the token.
+    //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
+    //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims }] }], noArea } | { error }
+    //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
+    //   r1.haSet(entityId, 'turn_on' | 'turn_off', brightnessPercent) -> Promise<{ ok } | { error }>
+    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', { areas: JSON.parse(JSON.stringify(fakeHouse)) })); },
+    haUnwatch() { N && N.haUnwatch(); },
+    haSet(entity, action, brightness = 0) {
+      if (!N) return Promise.resolve(fakeSet(entity, action, brightness));
+      return new Promise(res => {
+        const id = Math.floor(Math.random() * 2e9);
+        const off = r1.on('ha', e => { if (e.id === id) { off(); res(e); } });
+        N.haSet(id, String(entity), String(action), brightness | 0);
+      });
+    },
+    // The home deck shows mini-apps as pages, one after the other (DECK in assets/home/index.html).
+    // Inside one: r1.deck('next' | 'prev') flips when the wheel passes the page's end, and
+    // r1.deckPages(count, index) says the page has pages of its own (Rooms: one per room).
+    // The deck sends 'resume' ({ from: 'prev' | 'next' | 'back' }) when the page comes to the front and
+    // 'pause' when it leaves. Outside the deck these do nothing.
+    inDeck: inDeck(),
+    deck(dir) { inDeck() && parent.deck.flip(dir); },
+    deckPages(count, index) { inDeck() && parent.deck.pages(window, count, index); },
+    showApps() { N && N.showApps && N.showApps(); },
     // Position: GPS on only while the page is open (the launcher stops it on pause / page change).
     //   r1.locStart(); r1.on('location', l => l.lat, l.lon, l.acc, l.alt, l.speed, l.bearing, l.sats...)
     locStart() { N && N.locStart && N.locStart(); },
@@ -140,6 +165,25 @@
     volume(stream = 'music') { return N ? JSON.parse(N.volume(stream)) : { level: 7, max: 15 }; },
     setVolume(stream, level, beep = true) { return N ? JSON.parse(N.setVolume(stream, level | 0, !!beep)) : { level, max: 15 }; },
   };
+  function inDeck() { try { return parent !== window && !!parent.deck; } catch (e) { return false; } }
+  // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
+  const fakeHouse = [
+    { id: 'living_room', name: 'Living room', entities: [
+      { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true },
+      { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
+      { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false } ] },
+    { id: 'pond', name: 'Pond', entities: [
+      { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
+      { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },
+  ];
+  function fakeSet(entity, action, brightness) {
+    const e = fakeHouse.flatMap(a => a.entities).find(e => e.id === entity);
+    if (!e) return { error: "Not one of the house's lights or switches" };
+    e.state = action === 'turn_on' ? 'on' : 'off';
+    if (brightness) e.brightness = brightness * 2.55;
+    r1.haWatch();
+    return { ok: true };
+  }
   // In the Mac browser there is no hub: play a sample command so the page can be designed there.
   let fakeTimers = [];
   function fakeAssist(what) {

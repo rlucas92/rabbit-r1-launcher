@@ -39,6 +39,13 @@
   .r1-sw.enter { animation: enter .45s cubic-bezier(.2,.8,.2,1); }
   @keyframes enter { from { opacity: 0; transform: translateY(-24px); max-height: 0; } to { opacity: 1; transform: none; max-height: 600px; } }
   #empty { text-align: center; color: var(--dim); font-size: 32px; padding: 40px 0; }
+  /* the deck: the other pages lie over the clock, one in front at a time */
+  .deckpage { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; visibility: hidden; }
+  .deckpage.on { visibility: visible; }
+  #dots { position: fixed; right: 8px; top: 50%; transform: translateY(-50%); z-index: 5; pointer-events: none;
+    display: flex; flex-direction: column; gap: 6px; }
+  #dots i { width: 6px; height: 6px; background: #555; }
+  #dots i.on { height: 18px; background: #fff; }
 </style>
 </head>
 <body>
@@ -46,6 +53,7 @@
 <div id="clockbox"><div id="clock"></div></div>
 <div id="btnwarn" style="display:none;margin:0 30px 12px;padding:10px 14px;border:2px solid #ff5a4a;border-radius:10px;color:#ff5a4a;font-size:24px;line-height:1.15">Side button is off: sleep and power off won't work. Tap here to turn it on.</div>
 <div id="notifs"></div>
+<nav id="dots"></nav>
 <script>
   let notifs = [], sel = -1;
   const open = new Set();
@@ -90,13 +98,109 @@
     render();
   }
 
-  r1.on('wheel', e => {
-    if (!notifs.length) return;
-    sel = sel < 0 ? 0 : Math.max(0, Math.min(notifs.length - 1, sel + (e.dir === 'down' ? 1 : -1)));
-    render();
-  });
-  r1.on('button', e => { if (e.type === 'press' && sel >= 0) toggle(); });
   const toTop = () => scrollTo({ top: 0, behavior: 'smooth' });
+
+  // ── the deck: this clock page, then mini-apps as pages.
+  // The wheel walks what is on a page and, past its end, flips to the next page; past the last page it
+  // opens the app menu. A press belongs to the page in front. Holding the side button talks to Penguin
+  // Frog from any page. To add a page: put its folder name (from apps/) in DECK and, inside it, call
+  // r1.deck('next' | 'prev') when the wheel passes its ends.
+  const DECK = ['pfrog', 'rooms'];
+  const TALK = DECK.indexOf('pfrog') + 1;   // the page that answers a held button
+  const HOLD_MS = 350;                      // held longer is talk, shorter is a press (TAP_MS in apps/pfrog)
+  const FLIP_REST_MS = 250;                 // after a flip the wheel rests, so one flick does not skip a page
+  const RETURN_MS = 4000;                   // after his answer, back to the page the hold started on
+
+  let page = 0, flippedAt = 0;              // page: 0 = the clock, n = DECK[n - 1]
+  const inner = {};                         // pages inside a deck page (Rooms: one per room): n -> { count, index }
+  const frames = DECK.map((id, i) => {
+    const f = document.createElement('iframe');
+    f.className = 'deckpage'; f.src = `/apps/${id}/index.html`;
+    f.onload = () => { if (page === i + 1) tell(page, 'resume', { from: 'prev' }); };
+    return document.body.appendChild(f);
+  });
+  const tell = (n, type, d = {}) => { if (n > 0) frames[n - 1].contentWindow.__r1emit?.(type, d); };
+
+  let downAt = 0, from = 0, back = 0, talked = false, turned = false, holdTimer = 0, returnTimer = 0;
+
+  function show(n, cameFrom) {
+    if (n === page) return;
+    tell(page, 'pause');
+    page = n; flippedAt = Date.now();
+    if (n === TALK && !downAt) back = TALK;             // he was reached by the wheel or a press: stay with him
+    frames.forEach((f, i) => f.classList.toggle('on', i === n - 1));
+    if (n === 0) { sel = -1; render(); toTop(); } else tell(n, 'resume', { from: cameFrom });
+    r1.vibrate(8); dots();
+  }
+  function flip(dir) {
+    const n = page + (dir === 'next' ? 1 : -1);
+    if (n > DECK.length) return r1.showApps();
+    if (n >= 0) show(n, dir === 'next' ? 'prev' : 'next');
+  }
+  function dots() {
+    const el = document.getElementById('dots'); el.innerHTML = '';
+    for (let n = 0; n <= DECK.length; n++) {
+      const { count = 1, index = 0 } = inner[n] || {};
+      for (let i = 0; i < count; i++) el.appendChild(document.createElement('i')).className = n === page && i === index ? 'on' : '';
+    }
+  }
+  // what a page in the deck reaches through r1.deck() and r1.deckPages()
+  window.deck = {
+    flip,
+    pages(win, count, index) {
+      const n = frames.findIndex(f => f.contentWindow === win) + 1;
+      if (n) { inner[n] = { count, index }; dots(); }
+    },
+  };
+
+  // Events from the launcher arrive here, at the top page. The wheel and the button go to the page in
+  // front; everything else (answers to r1.haAreas(), 'assist'...) goes to every page.
+  const routed = new Set(['wheel', 'button', 'back', 'pause', 'resume']);
+  const emitHere = window.__r1emit;
+  window.__r1emit = (type, d) => { emitHere(type, d); if (!routed.has(type)) frames.forEach((f, i) => tell(i + 1, type, d)); };
+
+  r1.on('wheel', e => {
+    clearTimeout(returnTimer);
+    if (downAt && from > 0 && from !== TALK) {          // held and turned on a page of its own: the turn is that page's (Rooms dims a light)
+      if (!turned) { turned = true; clearTimeout(holdTimer); tell(TALK, 'pause'); show(from, 'back'); }
+      return tell(from, 'wheel', { dir: e.dir, held: true });
+    }
+    if (Date.now() - flippedAt < FLIP_REST_MS) return;
+    if (page > 0) return tell(page, 'wheel', e);
+    if (e.dir === 'down') { if (sel < notifs.length - 1) { sel++; render(); } else flip('next'); }
+    else if (sel >= 0) { sel--; render(); if (sel < 0) toTop(); }
+  });
+  r1.on('button', e => {
+    clearTimeout(returnTimer);
+    if (e.type === 'down') {
+      downAt = Date.now(); from = page; talked = turned = false;
+      if (page !== TALK) back = page;
+      // he listens from the first moment, so no word is lost.
+      // ponytail: so every press starts the microphone and a tap drops it; start at HOLD_MS instead if that bothers
+      tell(TALK, 'button', e);
+      holdTimer = setTimeout(() => { talked = true; show(TALK, 'back'); }, HOLD_MS);
+    } else if (e.type === 'up') {
+      clearTimeout(holdTimer); downAt = 0;
+      if (!turned) tell(TALK, 'button', e);             // after a tap he drops it; after a hold he answers
+    } else if (e.type === 'press') {
+      if (talked || turned) return;                     // this press was the end of a hold
+      if (page === 0) sel >= 0 ? toggle() : show(TALK, 'prev');
+      else if (page !== TALK) tell(page, 'button', e);
+    }
+  });
+  r1.on('assist', e => {
+    clearTimeout(returnTimer);
+    if (e.state === 'idle' && talked && !downAt && page === TALK && back !== TALK) returnTimer = setTimeout(() => show(back, 'back'), RETURN_MS);
+  });
+  r1.on('back', () => show(0, 'back'));
+  // the launcher opens a page by name: .../home/index.html#pfrog
+  function fromHash() {
+    const n = DECK.indexOf(location.hash.slice(1)) + 1;
+    if (!n) return;
+    history.replaceState(null, '', location.pathname);
+    show(n, 'prev');
+  }
+  addEventListener('hashchange', fromHash);
   r1.on('notification', n => {
     sel = -1; fresh.add(n.key); entering = n.key; load(); entering = null; toTop();
     setTimeout(() => {
@@ -118,8 +222,14 @@
   };
   // screen off (activity paused): no refreshes; screen on: refresh everything at once
   let awake = true;
-  r1.on('pause', () => { awake = false; });
-  r1.on('resume', () => { awake = true; tick(); load(); battery(); weather(); setTimeout(btnCheck, 1500); });
+  r1.on('pause', () => {
+    awake = false; downAt = 0; clearTimeout(holdTimer); clearTimeout(returnTimer);
+    frames.forEach((f, i) => tell(i + 1, 'pause'));
+  });
+  r1.on('resume', () => {
+    awake = true; r1.captureHold(true); tell(page, 'resume', { from: 'back' });
+    tick(); load(); battery(); weather(); setTimeout(btnCheck, 1500);
+  });
   // side button service off (Android can drop it): say so, tap opens the accessibility settings
   function btnCheck() { document.getElementById('btnwarn').style.display = r1.buttonServiceActive() ? 'none' : 'block'; }
   document.getElementById('btnwarn').onclick = () => r1.openAccessibilitySettings();
@@ -188,6 +298,7 @@
   };
   showWx(); weather(); setInterval(() => awake && weather(), 5 * 60000);
   load();
+  r1.captureHold(true); dots(); fromHash();
 </script>
 </body>
 </html>

@@ -115,7 +115,13 @@ r1.on('button', e => { if (e.type === 'down') down(); else if (e.type === 'up') 
 $('frog').addEventListener('pointerdown', e => { $('frog').setPointerCapture(e.pointerId); down(); });
 $('frog').addEventListener('pointerup', up);
 $('frog').addEventListener('pointercancel', up);
-r1.on('wheel', e => $('words').scrollBy(0, e.dir === 'down' ? 60 : -60));
+// the wheel scrolls his words; past their end it flips the home deck to the next page
+r1.on('wheel', e => {
+  if (downAt) return;
+  const w = $('words'), d = e.dir === 'down' ? 1 : -1;
+  const atEnd = d > 0 ? w.scrollTop + w.clientHeight >= w.scrollHeight - 2 : w.scrollTop <= 0;
+  atEnd ? r1.deck(d > 0 ? 'next' : 'prev') : w.scrollBy(0, d * 60);
+});
 
 function check() {
   $('setup').classList.toggle('show', !r1.assistStatus().configured);

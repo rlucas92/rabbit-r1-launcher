@@ -90,6 +90,13 @@ object Assist {
             .put("host", runCatching { URI(url).host }.getOrNull() ?: "")
     }
 
+    /** The address and the token, for [HomeAssistant]; null when not set up. They stay native. */
+    internal fun hub(ctx: Context): Pair<String, String>? {
+        importSetup(ctx)
+        val url = get(ctx, "url"); val token = get(ctx, "token")
+        return if (url.isBlank() || token.isBlank()) null else url to token
+    }
+
     @Volatile private var run: Run? = null
     private var conversation: String? = null
     private var conversationAt = 0L
