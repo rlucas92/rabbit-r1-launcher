@@ -113,7 +113,7 @@
 
   const tick = () => {
     const d = new Date();
-    document.getElementById('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });   // 24-hour: the big clock has room for five characters
     document.getElementById('date').textContent = d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   };
   // screen off (activity paused): no refreshes; screen on: refresh everything at once

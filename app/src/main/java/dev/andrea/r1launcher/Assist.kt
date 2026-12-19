@@ -135,6 +135,7 @@ object Assist {
         fun begin() {
             say("connecting")
             if (!startMic()) return
+            say("listening")                             // he is: what is said while the connection opens is kept
             main.postDelayed(timeout, RUN_TIMEOUT_MS)
             val wsUrl = url.replaceFirst("http", "ws") + "/api/websocket"
             ws = runCatching { client.newWebSocket(Request.Builder().url(wsUrl).build(), this) }

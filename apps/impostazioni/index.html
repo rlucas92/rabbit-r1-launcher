@@ -71,7 +71,7 @@
 
   // ── Settings in groups. Root: one row per group with a one-line summary; inside a group its
   // entries. The header shows the path ("< Settings > Network"); back goes up one level.
-  // The "setting" mini-apps (Account Gmail, Test controlli...) go in Accounts and services / System.
+  // The "setting" mini-apps (Account Gmail, Test controlli...) go in Accounts / System.
   // the list of installed mini-apps is slow to read (~90 ms): read it again at most every 10 s
   let appsAt = 0, appsList = [];
   const settingApps = () => { if (performance.now() - appsAt > 10000) { appsList = r1.apps(); appsAt = performance.now(); } return appsList; };
@@ -90,11 +90,11 @@
         { icon: 'wifi', name: 'Wi-Fi', desc: 'pick a network (swipe from the edge to return)', run: () => r1.openWifiSettings() },
         { icon: 'download', name: 'Update over Wi-Fi', desc: wifiUpdDesc(), run: openWifiUpdate },
       ] },
-      { icon: 'location-pin', name: 'Location and weather', sum: () => `weather: ${wx} · photos ${r1.geoPhotos() ? 'with' : 'without'} location`, items: () => [
+      { icon: 'location-pin', name: 'Location, weather', sum: () => `weather: ${wx} · photos ${r1.geoPhotos() ? 'with' : 'without'} location`, items: () => [
         { icon: 'sun', name: 'Weather', desc: localStorage.wxMode === 'city' ? `city: ${city()}` : `location: automatic (fallback: ${city()})`, run: setCity },
         { icon: 'location-pin', name: 'Location in photos', desc: r1.geoPhotos() ? 'on: photos save where you took them' : 'off', run: () => { r1.setGeoPhotos(!r1.geoPhotos()); render(); } },
       ] },
-      { icon: 'envelope', name: 'Accounts and services', sum: () => accountSummary(fromApps), items: () => [
+      { icon: 'envelope', name: 'Accounts', sum: () => accountSummary(fromApps), items: () => [
         ...fromApps.filter(a => /gmail/i.test(a.name)),
         { icon: 'sparkle', name: 'Gemini', desc: r1.geminiStatus().configured ? 'key saved' : 'add the free key', run: () => r1.open('gemini') },
       ] },

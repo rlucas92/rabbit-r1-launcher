@@ -88,7 +88,7 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   (power off / restart / sleep).
 - **Back gesture**: swipe from the left edge.
 - **Settings**, in groups with the path on top (back goes up one level): Screen and sound (brightness,
-  volume), Network (Wi-Fi, Update over Wi-Fi), Location and weather, Accounts and services (Gmail, Gemini),
+  volume), Network (Wi-Fi, Update over Wi-Fi), Location, weather, Accounts (Gmail, Gemini),
   **Storage** (free space, what takes it, empty the cache, delete photos older than 1–12 months after a
   confirm with Cancel preselected), System (info, controls test, dev).
 - **Screen and battery**: screen off after 3 min idle on battery; always on while plugged in, at 100% until
@@ -238,9 +238,10 @@ This part was added in this fork and was built on **CipherOS 7.0 (Android 16)**,
 1. In Home Assistant, set up an Assist pipeline with speech-to-text and text-to-speech, and create a
    long-lived access token (your profile → Security).
 2. Join the R1 to the same Wi-Fi as Home Assistant.
-3. With the R1 on the cable, run `./ha-setup.sh` and give it the address (for example
-   `http://homeassistant.local:8123`) and the token. Both are stored on the R1 only, encrypted. The token is
-   typed hidden and never appears on a command line.
+3. With the R1 on the cable, run `./ha-setup.sh` in a terminal and give it the address (for example
+   `http://homeassistant.local:8123`) and the token. Both are stored on the R1 only, encrypted. Asked this
+   way the token is typed hidden. `./ha-setup.sh <address> <token>` also works, but leaves the token in
+   your shell history.
 4. Open **Penguin Frog** (a press of the side button), hold the button, speak, release.
 
 What it is not: Home Assistant does not see the R1 as a satellite device, so there is no wake word, no
