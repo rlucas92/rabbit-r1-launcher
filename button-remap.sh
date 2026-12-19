@@ -21,6 +21,8 @@ adb shell "chown -R system:system /data/system/devices && chmod 755 /data/system
 adb shell settings put secure enabled_accessibility_services dev.andrea.r1launcher/dev.andrea.r1launcher.ButtonService
 adb shell settings put secure accessibility_enabled 1
 adb shell settings put secure camera_double_tap_power_gesture_disabled 1
+# no lock screen: a press (or a shake) wakes straight into the launcher
+adb shell locksettings set-disabled true
 echo "Restarting Android (not a reboot) to load the new layout..."
 adb shell "stop; start"
 sleep 25

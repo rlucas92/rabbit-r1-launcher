@@ -91,6 +91,10 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   volume), Network (Wi-Fi, Update over Wi-Fi), Location, weather, Accounts (Gmail, Gemini),
   **Storage** (free space, what takes it, empty the cache, delete photos older than 1–12 months after a
   confirm with Cancel preselected), System (info, controls test, dev).
+- **Shake to wake** (this fork): three quick jolts wake the screen, for 10 minutes after it goes off. After that the
+  R1 sleeps deeply and only the side button wakes it. The accelerometer only reports while the processor is awake, so
+  a wake lock holds it awake for that window; the numbers to tune are at the bottom of `ButtonService.kt`.
+  `button-remap.sh` also turns Android's lock screen off, so a wake lands in the launcher.
 - **Screen and battery**: screen off after 3 min idle on battery; always on while plugged in, at 100% until
   you change the brightness in Settings (that level then holds until the next time it is plugged in).
   The Camera closes itself after 3 min without use.
@@ -137,6 +141,7 @@ different random one (position, colour, size) for every photo.
 | Rotating camera | two camera devices | the Camera's flip button (bottom right) switches between them |
 | Touch screen 480×640 | | normal web events |
 | Accelerometer / gyroscope | sensors | `r1.motion(true); r1.on('motion', …)` |
+| Accelerometer, screen off | sensor, read by `ButtonService` | a shake wakes the screen |
 
 Android keeps `KEYCODE_POWER` to itself, so `button-remap.sh` installs keylayout files that map the
 side button to `F12` **with the WAKE flag** (it still wakes the screen), and an accessibility service

@@ -10,6 +10,7 @@ sleep 4
 source ./_adb.sh
 adb wait-for-device
 adb shell "rm -f /data/system/devices/keylayout/mtk-pmic-keys.kl /data/system/devices/keylayout/mtk-kpd.kl"
+adb shell locksettings set-disabled false
 adb shell "stop; start"
 sleep 25
 adb shell dumpsys input | grep -A12 -E "mtk-pmic-keys|mtk-kpd" | grep -E "Name|KeyLayoutFile" || true

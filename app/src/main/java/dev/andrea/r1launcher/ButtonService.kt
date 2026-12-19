@@ -31,12 +31,83 @@ class ButtonService : AccessibilityService() {
     override fun onServiceConnected() {
         KeyBus.serviceActive = true
         KeyBus.service = this
+        registerReceiver(screenReceiver, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_SCREEN_OFF); addAction(android.content.Intent.ACTION_SCREEN_ON)
+            addAction(ACTION_WAKE) }, RECEIVER_NOT_EXPORTED)
     }
 
     override fun onDestroy() {
         KeyBus.serviceActive = false
         KeyBus.service = null
+        runCatching { unregisterReceiver(screenReceiver) }
+        disarmShake()
         super.onDestroy()
+    }
+
+    // ---- shake to wake ----
+    //
+    // Android's own wake gesture does not work on CipherOS 7.0 (the sensor service refuses it), so this
+    // service listens itself; it is the one part of the launcher that is alive while the screen is off.
+    // The accelerometer is not a wake-up sensor: it only reports while the processor is awake. So a wake
+    // lock keeps the processor awake for SHAKE_WINDOW_MS after the screen goes off. After that the R1
+    // sleeps deeply and only the side button wakes it.
+
+    private val power by lazy { getSystemService(POWER_SERVICE) as android.os.PowerManager }
+    private val sensors by lazy { getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager }
+    private val awake by lazy { power.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "r1launcher:shake") }
+    private var screenOffAt = 0L
+    private val jolts = ArrayDeque<Long>()
+    private var jolting = false
+
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            when (i.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> armShake()
+                android.content.Intent.ACTION_SCREEN_ON -> disarmShake()
+                ACTION_WAKE -> wakeScreen()          // to try the wake alone: adb shell am broadcast -a <ACTION_WAKE>
+            }
+        }
+    }
+
+    private val shake = object : android.hardware.SensorEventListener {
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - screenOffAt < SHAKE_SETTLE_MS) return
+            val (x, y, z) = e.values
+            val force = kotlin.math.abs(kotlin.math.sqrt(x * x + y * y + z * z) - android.hardware.SensorManager.GRAVITY_EARTH)
+            val hard = force > SHAKE_FORCE
+            if (hard && !jolting) {                 // count each jolt once, when it starts
+                jolts.addLast(now)
+                while (jolts.isNotEmpty() && now - jolts.first() > SHAKE_SPAN_MS) jolts.removeFirst()
+                if (jolts.size >= SHAKE_JOLTS) wakeScreen()
+            }
+            jolting = hard
+        }
+    }
+
+    private val shakeWindowOver = Runnable { disarmShake() }
+
+    private fun armShake() {
+        val accel = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+        screenOffAt = android.os.SystemClock.elapsedRealtime()
+        jolts.clear(); jolting = false
+        awake.acquire(SHAKE_WINDOW_MS)
+        sensors.registerListener(shake, accel, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        h.removeCallbacks(shakeWindowOver); h.postDelayed(shakeWindowOver, SHAKE_WINDOW_MS)
+    }
+
+    private fun disarmShake() {
+        h.removeCallbacks(shakeWindowOver)
+        sensors.unregisterListener(shake)
+        if (awake.isHeld) awake.release()
+    }
+
+    /** Turns the screen on, as the side button would. */
+    @Suppress("DEPRECATION")
+    private fun wakeScreen() {
+        power.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "r1launcher:shake-wake").acquire(1000)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -106,6 +177,18 @@ fun wheelDir(e: KeyEvent): String? {
         else -> null
     }
 }
+
+// Shake to wake: tune these on the real device.
+/** How long after the screen goes off a shake still wakes it. Longer drains the battery faster: the processor stays awake. */
+const val SHAKE_WINDOW_MS = 10 * 60_000L
+/** How far from still (m/s² away from gravity) counts as a jolt. Lower is more sensitive. */
+const val SHAKE_FORCE = 6f
+/** This many jolts within SHAKE_SPAN_MS is a shake. */
+const val SHAKE_JOLTS = 3
+const val SHAKE_SPAN_MS = 800L
+/** Ignored after the screen goes off: the movement of putting the R1 down. */
+const val SHAKE_SETTLE_MS = 1500L
+const val ACTION_WAKE = "dev.andrea.r1launcher.WAKE"
 
 object KeyBus {
     @Volatile var listener: ((KeyEvent) -> Boolean)? = null
