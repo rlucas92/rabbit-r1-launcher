@@ -291,10 +291,13 @@ Lights that Home Assistant combines into a [light group](https://www.home-assist
 show as the group's one tile. A room with two or more lights starts with an **All lights** tile: a press
 turns them all off if any is on, and on otherwise; hold and turn changes the ones that are on.
 
-When a room's lights offer more than brightness, the page has a switch at the top right, "wheel: bright".
-Walk up to it with the wheel and press (or tap it) to move on to "wheel: warmth" (colour temperature, a
-tenth of the light's range a click, up is cooler) and "wheel: colour" (hue, 15° a click, full saturation).
-It says what hold and turn changes on that page. Tiles that the current choice cannot change show no bar.
+When a room has a light that can be dimmed or coloured, the page has a switch at the top right that says what
+turning the wheel does. It starts at "wheel: move": the wheel walks the tiles and pages. Tap it (or walk up to it
+and press) to go through what the room's lights offer: "wheel: bright" (10% a click), "wheel: warmth" (colour
+temperature, a tenth of the light's range a click, up is cooler) and "wheel: colour" (hue, 15° a click, full
+saturation). A turn then changes the selected light and does not leave the page; tap through to "wheel: move" to
+walk on. Flipping into Rooms always starts at "move". Tiles that the current choice cannot change show no bar.
+Hold and turn changes the same thing, or the brightness when the switch says "move".
 
 While a room is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
 as it happens; it closes when you flip away or the screen goes off.
