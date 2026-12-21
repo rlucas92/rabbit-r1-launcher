@@ -6,42 +6,77 @@
 <script src="https://appassets.androidplatform.net/assets/r1.js"></script>
 <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/ui/ui.css">
 <style>
-  /* The look of this page: change the colours here. Sizes are screen pixels (480 x 640). */
-  :root { --accent: #ff5a00; --lit: #ffd23c; }
+  /* The look of this page: change the colours here. Sizes are screen pixels (480 x 640, about 278 per inch,
+     so a touch target needs at least 76 px both ways). */
+  :root { --accent: #ff5a00; --lit: #ffd23c; --bad: #ff4d4d; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 30px 30px 0; }
-  header h1 { margin: 0; font-family: var(--title); font-size: 16px; line-height: 1.5; color: var(--accent); font-weight: normal;
+  [hidden] { display: none !important; }
+  button { margin: 0; font-family: var(--text); -webkit-tap-highlight-color: transparent; }
+  button:focus { outline: none; }
+
+  /* the levels above this one; each is a touch target 76 px tall that jumps back to it */
+  #crumbs { position: absolute; top: 0; left: 30px; right: 30px; height: 76px; display: flex; overflow: hidden; white-space: nowrap; }
+  .crumb { flex: none; min-width: 76px; height: 76px; padding: 40px 0 8px; border: 0; background: none; color: var(--dim);
+    font-size: 28px; line-height: 28px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+  .crumb.last { flex: 0 1 auto; min-width: 0; }
+  .sep { flex: none; padding: 40px 8px 8px; font-size: 28px; line-height: 28px; color: var(--dim); }
+  #titlebar { position: absolute; top: 76px; left: 30px; right: 30px; height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  /* the pixel font only at multiples of 8 px, so every font pixel is a whole screen pixel */
+  h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-height: 1.5; color: var(--accent); font-weight: normal;
     text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #count { flex: none; font-size: 28px; line-height: 1; color: var(--dim); }
-  #count.bad { color: #ff4d4d; }
-  /* what the wheel does on this page; a tap or a press on it moves to the next choice */
-  #wheel { flex: none; display: none; font-size: 28px; line-height: 1; padding: 4px 10px; border: 2px solid var(--dim); border-radius: 10px; }
-  #wheel.show { display: block; }
-  #wheel.show + #count:not(.bad) { display: none; }
-  #wheel.sel { outline: 4px solid #fff; outline-offset: 2px; }
-  #tiles { position: absolute; top: 76px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 8px 30px 24px;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
-  /* one light or switch. off: an outline. on: filled. */
-  .tile { height: 156px; min-width: 0; padding: 10px; border: 2px solid var(--dim); border-radius: 10px; color: var(--dim);
-    display: flex; flex-direction: column; justify-content: space-between; }
-  .tile .name { font-size: 28px; line-height: 1; overflow-wrap: anywhere;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .tile .state { font-family: var(--title); font-size: 16px; line-height: 1.5; text-transform: uppercase; }
-  .tile .bar { height: 8px; margin-top: 6px; background: #333; visibility: hidden; }
-  .tile.turns .bar { visibility: visible; }                        /* the wheel can change this one */
-  .tile .bar i { display: block; height: 100%; background: var(--dim); }
-  .tile.on { background: var(--lit); border-color: var(--lit); color: #000; }
-  .tile.on .bar { background: rgba(0, 0, 0, .25); }
-  .tile.on .bar i { background: #000; }
-  .tile.away { border-style: dashed; }
-  .tile.sel { outline: 4px solid #fff; outline-offset: 2px; }      /* where the wheel is */
+
+  /* top padding: room for the outline of the first row */
+  #list { position: absolute; top: 116px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 6px 30px 30px; }
+  .row { display: flex; gap: 10px; margin-bottom: 10px; }
+  /* one stop of the wheel. off: an outline; on: filled; unavailable: dashed */
+  .part { height: 88px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 18px; text-align: left;
+    border: 2px solid var(--dim); border-radius: 10px; background: #000; color: #fff;
+    transition: background-color 120ms, border-color 120ms, color 120ms; }
+  .part.main { flex: 1; }
+  .part.more { flex: none; width: 88px; justify-content: center; padding: 0; font-size: 48px; }
+  .name { flex: 1; min-width: 0; font-size: 32px; line-height: 1; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .says { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 28px; line-height: 1; }
+  .word { color: var(--dim); }
+  .live .word { color: #fff; }
+  .go { flex: none; font-size: 48px; line-height: 1; }
+  .err { color: var(--bad); }
+  .err:empty { display: none; }
+  .part.on { background: var(--lit); border-color: var(--lit); color: #000; }
+  .part.on .word, .part.on .err { color: #000; }
+  .part.away { border-style: dashed; color: var(--dim); }
+  .sel { outline: 4px solid #fff; outline-offset: 2px; }
+  .part.pressed, .part:active, #done.pressed, #done:active { outline: 6px solid var(--accent); outline-offset: 0; }
+
+  /* an open setting, on the whole screen */
+  #open { position: absolute; top: 116px; left: 30px; right: 30px; bottom: 30px; display: flex; flex-direction: column; }
+  #value { margin: 36px 0 0; font-family: var(--title); font-size: 48px; line-height: 1.5; text-align: center; color: #fff; }
+  #value.long { font-size: 32px; }
+  #openerr { height: 28px; margin: 4px 0 20px; font-size: 28px; line-height: 1; text-align: center; }
+  .scale { display: flex; align-items: center; gap: 10px; }
+  .step { flex: none; width: 88px; height: 88px; padding: 0; border: 2px solid #fff; border-radius: 10px; background: #000; color: #fff; font-family: var(--title); font-size: 32px; }
+  .step.end { border-style: dashed; border-color: var(--dim); color: var(--dim); }
+  #steps { flex: 1; height: 64px; display: flex; gap: 2px; }
+  .seg { flex: 1; border: 2px solid var(--dim); }
+  .seg.lit { background: var(--lit); border-color: var(--lit); }
+  .seg.at { outline: 3px solid #fff; outline-offset: 2px; }
+  #done { margin-top: auto; height: 88px; border: 2px solid var(--dim); border-radius: 10px; background: #000; color: var(--dim); font-size: 28px; }
+
   #note { position: absolute; top: 120px; left: 30px; right: 30px; font-size: 28px; line-height: 1.15; color: var(--dim); }
 </style>
 </head>
 <body>
-<header><h1 id="name"></h1><span id="wheel"></span><span id="count"></span></header>
-<div id="tiles"></div>
-<div id="note"></div>
+<nav id="crumbs" aria-label="Where you are"></nav>
+<div id="titlebar"><h1 id="title"></h1><span id="count"></span></div>
+<div id="list"></div>
+<section id="open" hidden>
+  <div id="value" role="slider" aria-valuemin="0"></div>
+  <div id="openerr" class="err" role="status"></div>
+  <div class="scale"><button id="minus" class="step" aria-label="less">-</button><div id="steps"></div><button id="plus" class="step" aria-label="more">+</button></div>
+  <button id="done">press when done</button>
+</section>
+<div id="note" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -49,211 +84,495 @@ const STEP = 10;              // percent of brightness for one click of the whee
 const WARMTH_STEPS = 10;      // clicks from a light's warmest white to its coolest
 const HUE_STEP = 15;          // degrees of colour for one click: 24 clicks go once round
 const RETRY_MS = 5000;        // how often to try again while the house cannot be reached
-const SETTLE_MS = 700;        // after a change is sent, the house's answer waits this long: it may still hold the old state
-const FLIP_REST_MS = 250;     // after a change of room the wheel rests, so one flick does not skip a room
+const SEND_MS = 200;          // a turn of the wheel is sent when the wheel has rested this long, so a spin is one command
+const PENDING_MS = 3000;      // after a command is sent, a row shows what was asked this long, or until the house agrees
+const REST_MS = 120000;       // back in front after this long away: start again on the House page
+const TICK_MS = 8;            // vibration for a step of the wheel
+const TAP_MS = 15;            // for a press: once for on, twice for off
+const BUMP_MS = 40;           // the firmer one: the end of a range, or a list going round
 
-// what the wheel can change, in the order the switch goes through them after 'move' (walk the tiles and pages)
-const WHAT = ['bright', 'warmth', 'colour'];
-const HUES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'];    // 45 degrees each: the tile's word for a colour
+/** The word for a hue in degrees. The bands are as people name colours, so they are not equal: yellow is narrow, green is wide. */
+const hueWord = h => ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'][[15, 45, 75, 165, 200, 260, 290, 345].findIndex(end => h < end)] ?? 'red';
 const COLOUR_MODES = ['hs', 'rgb', 'xy', 'rgbw', 'rgbww'];                              // Home Assistant's colour modes that take a hue
+const WARM = [255, 147, 41], COOL = [201, 226, 255];                                    // the warmest and coolest white, drawn on the warmth scale
 
-let areas = [], room = 0, sel = 0, wheelDoes = 'move';
-let front = !r1.inDeck;       // in the home deck this page waits for 'resume'; opened by itself it starts at once
-let problem = '', noArea = 0, latest = null, settleTimer = 0, flippedAt = 0;
+// ── the house as Home Assistant reported it, and what this page asked of it since
+let latest = null, problem = '', noArea = 0, areas = [], reported = {};
+const pending = {};           // entity id -> { want: { state, brightness, kelvin, hue }, until }: shown over the report until it agrees
+const noAnswer = new Set();   // entity ids whose last command was refused or not carried out: their row says "no answer"
+const hueAsked = {};          // the hue last asked of each light: a lamp reports a nearby one, and the next step goes on from what was asked
+let checkResult = '';
 
-const here = () => areas[room];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 /** brightness in percent; a light that is on with no brightness (on/off only) counts as 100 */
 const percent = e => e.state !== 'on' ? 0 : e.brightness == null ? 100 : Math.max(1, Math.round(e.brightness / 2.55));
 /** "Living room Lamp" on the Living room page is just "Lamp" */
 const short = (name, area) => name.toLowerCase().startsWith(area.toLowerCase() + ' ') ? name.slice(area.length + 1) : name;
-/** what a turn changes on a light: the switch's choice, or brightness when the button is held on 'move' */
-const sets = () => wheelDoes === 'move' ? 'bright' : wheelDoes;
-/** can the wheel change this of that light? */
+/** can this light change that: 'bright', 'warmth' or 'colour'? */
 const can = (e, what) => what === 'bright' ? !!e.dims : what === 'warmth' ? (e.modes || []).includes('color_temp')
   : (e.modes || []).some(m => COLOUR_MODES.includes(m));
-const offers = a => WHAT.filter(w => a.entities.some(e => can(e, w)));
+const onWord = x => x.state === 'unavailable' ? 'unavailable' : x.state === 'on' ? 'on' : 'off';
+/** the real lights or switches behind a row: All lights stands for several */
+const targets = x => x.lights || [x];
 
-/**
- * What the wheel walks on a room page, in order: the switch for what the wheel does (when the room has
- * a light it can change), "All lights" (when there are two or more), then a tile for
- * each light and switch.
- */
-function list(a = here()) {
-  if (!a) return [];
-  const lights = a.entities.filter(e => e.id.startsWith('light.'));
-  return [
-    ...(offers(a).length ? [{ dial: true }] : []),
-    ...(lights.length > 1 ? [{ all: lights }] : []),
-    ...a.entities.map(e => ({ one: e })),
-  ];
+/** An entity as this page shows it: what was asked, over what the house last reported. */
+function shown(e) {
+  return { ...e, ...pending[e.id]?.want, kind: e.id.split('.')[0] };
 }
-const first = a => list(a)[0]?.dial ? 1 : 0;          // where the wheel lands on a room: the first tile, not the switch
 
 /** "All lights" drawn as one light: on when any is, with the brightness of those that are on */
-function together(lights) {
+function together(lights, what = 'bright') {
   const on = lights.filter(e => e.state === 'on');
-  const lead = on.find(e => can(e, sets())) || on[0] || lights[0];
-  return { name: 'All lights', state: on.length ? 'on' : lights.every(e => e.state === 'unavailable') ? 'unavailable' : 'off',
+  const lead = on.find(e => can(e, what)) || on[0] || lights[0];
+  return { id: 'all', kind: 'light', lights, name: 'All lights',
+    state: on.length ? 'on' : lights.every(e => e.state === 'unavailable') ? 'unavailable' : 'off',
     dims: lights.some(e => e.dims), modes: [...new Set(lights.flatMap(e => e.modes || []))],
     brightness: on.length ? on.reduce((sum, e) => sum + (e.brightness ?? 255), 0) / on.length : null,
     kelvin: lead.kelvin, min_kelvin: lead.min_kelvin, max_kelvin: lead.max_kelvin, hue: lead.hue,
     part: on.length && on.length < lights.length ? `${on.length} of ${lights.length}` : '' };
 }
 
-/** the word under a tile's name */
-function label(e) {
-  if (e.state === 'unavailable') return 'away';
-  if (e.state !== 'on') return 'off';
-  if (e.part) return e.part;
-  if (wheelDoes === 'warmth' && can(e, 'warmth') && e.kelvin) return e.kelvin + 'K';
-  if (wheelDoes === 'colour' && can(e, 'colour') && e.hue != null) return HUES[Math.round(e.hue / 45) % 8];
-  return e.dims ? percent(e) + '%' : 'on';
+const room = id => areas.find(a => a.id === id);
+/** A room's rows, as shown: All lights first when there are two or more lights, then each light and switch. */
+function things(a, what) {
+  if (!a) return [];
+  const es = a.entities.map(shown).filter(e => KINDS[e.kind]);
+  const lights = es.filter(e => e.kind === 'light');
+  return [...(lights.length > 1 ? [together(lights, what)] : []), ...es];
 }
-/** how full a tile's bar is, 0 to 100: brightness, or where the white lies from warm to cool, or the colour round the circle */
-function fill(e) {
-  if (wheelDoes === 'warmth' && can(e, 'warmth') && e.kelvin && e.max_kelvin > e.min_kelvin) return clamp((e.kelvin - e.min_kelvin) / (e.max_kelvin - e.min_kelvin) * 100, 2, 100);
-  if (wheelDoes === 'colour' && can(e, 'colour') && e.hue != null) return Math.max(2, e.hue / 3.6);
-  return percent(e);
+const thing = (roomId, id) => things(room(roomId), path[3]).find(x => x.id === id);
+const onCount = a => a.entities.map(shown).filter(e => e.state === 'on').length;
+
+// ── kinds of device, and the types of setting they are made of. A kind says what its row says, what a
+// press does, and which settings it has. A setting is 'onoff', 'amount' (stops at two ends) or 'round'.
+// Later kinds (scenes, fans, blinds...) are added here.
+const POWER = { key: 'power', name: 'Power', type: 'onoff', says: onWord };
+const SETTINGS = {
+  bright: { key: 'bright', name: 'Brightness', type: 'amount', step: stepBrightness,
+    says: x => x.state === 'on' ? percent(x) + '%' : onWord(x),
+    steps: 100 / STEP, colour: () => null,           // a level, not a scale of colours
+    index: x => Math.round(percent(x) / STEP) - 1,
+    end: x => percent(x) === 0 ? -1 : percent(x) === 100 ? 1 : 0 },
+  warmth: { key: 'warmth', name: 'Warmth', type: 'amount', step: stepWarmth,
+    says: x => x.state !== 'on' ? onWord(x) : x.kelvin ? x.kelvin + 'K' : 'not in use',
+    steps: WARMTH_STEPS + 1, colour: i => `rgb(${WARM.map((w, c) => Math.round(w + (COOL[c] - w) * i / WARMTH_STEPS))})`,
+    index: x => x.state === 'on' && x.kelvin ? Math.round(clamp((x.kelvin - lo(x)) / (hi(x) - lo(x)), 0, 1) * WARMTH_STEPS) : -1,
+    end: x => !x.kelvin ? 0 : x.kelvin <= lo(x) ? -1 : x.kelvin >= hi(x) ? 1 : 0 },
+  // a light showing a white reports a hue too, so only one with no warmth is showing a colour
+  colour: { key: 'colour', name: 'Colour', type: 'round', step: stepColour,
+    says: x => x.state !== 'on' ? onWord(x) : x.kelvin == null && x.hue != null ? hueWord(x.hue) : 'not in use',
+    steps: 360 / HUE_STEP, colour: i => `hsl(${i * HUE_STEP} 100% 50%)`,
+    index: x => x.state === 'on' && x.kelvin == null && x.hue != null ? Math.round(x.hue / HUE_STEP) % (360 / HUE_STEP) : -1,
+    end: () => 0 },
+};
+const KINDS = {
+  light: { says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
+    settings: x => ['bright', 'warmth', 'colour'].filter(w => can(x, w)).map(w => SETTINGS[w]) },
+  switch: { says: onWord, press: toggle, settings: () => [] },
+};
+const lo = x => x.min_kelvin || 2000, hi = x => x.max_kelvin || 6500;
+
+// ── what one step of the wheel asks for. Pure, so the check below can test them.
+const nextBrightness = (p, dir) => clamp(Math.round(p / STEP) * STEP + dir * STEP, 0, 100);
+// up is cooler: the number of kelvin goes up
+const nextKelvin = (k, low, high, dir) => Math.round(clamp((k || (low + high) / 2) + dir * (high - low) / WARMTH_STEPS, low, high));
+function nextHue(now, last, dir) {
+  const near = last != null && Math.abs((now - last + 540) % 360 - 180) < 20;      // still the colour this page set
+  return (((near ? last : Math.round(now / HUE_STEP) * HUE_STEP) + dir * HUE_STEP) % 360 + 360) % 360;
 }
 
-function render() {
-  const a = here(), items = list();
-  if (a && !offers(a).includes(wheelDoes)) wheelDoes = 'move';
-  $('name').textContent = a ? a.name : 'Rooms';
-  $('wheel').className = (items[0]?.dial ? 'show' : '') + (items[sel]?.dial ? ' sel' : '');
-  $('wheel').textContent = 'wheel: ' + wheelDoes;
-  $('count').className = '';
-  $('count').textContent = a ? `${a.entities.filter(e => e.state === 'on').length} on` : '';
-  $('note').textContent = a || !latest ? '' : problem || 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
-    + (noArea ? `${noArea} of yours ${noArea > 1 ? 'have' : 'has'} no area yet.` : 'Home Assistant has no lights or switches yet.');
-  $('tiles').innerHTML = '';
-  items.forEach((item, i) => {
-    if (item.dial) return;
-    const e = item.all ? together(item.all) : item.one;
-    const t = document.createElement('div');
-    t.className = 'tile' + (e.state === 'on' ? ' on' : '') + (can(e, sets()) ? ' turns' : '') + (e.state === 'unavailable' ? ' away' : '') + (i === sel ? ' sel' : '');
-    t.innerHTML = '<div class="name"></div><div><div class="state"></div><div class="bar"><i></i></div></div>';
-    t.querySelector('.name').textContent = short(e.name, a.name);
-    t.querySelector('.state').textContent = label(e);
-    t.querySelector('.bar i').style.width = fill(e) + '%';
-    t.onclick = () => { sel = i; press(); };
-    if (i === sel) setTimeout(() => t.scrollIntoView({ block: 'nearest' }));
-    $('tiles').appendChild(t);
-  });
-  r1.deckPages(Math.max(1, areas.length), room);
+/** The lights a setting changes: those that can, and of those only the ones that are on, if any are. */
+function turning(x, what) {
+  const es = targets(x).filter(e => e.state !== 'unavailable' && can(e, what));
+  return es.some(e => e.state === 'on') ? es.filter(e => e.state === 'on') : es;
+}
+// Each step returns false when nothing changed: at the end of the range, or nothing to change.
+// Brightness stepped down to 0 turns the light off.
+function stepBrightness(x, dir) {
+  const es = turning(x, 'bright'), ref = es[0];
+  if (!ref) return false;
+  const p = nextBrightness(percent(ref), dir);
+  if (p === percent(ref)) return false;
+  es.forEach(e => want(e, { state: p ? 'on' : 'off', brightness: p * 2.55 }));
+  later(es, p ? 'turn_on' : 'turn_off', () => ({ brightness_pct: p }));
+  return true;
+}
+function stepWarmth(x, dir) {
+  const es = turning(x, 'warmth'), ref = es[0];
+  if (!ref) return false;
+  const k = nextKelvin(ref.kelvin, lo(ref), hi(ref), dir);
+  if (k === ref.kelvin) return false;
+  const kOf = e => clamp(k, lo(e), hi(e));           // each light within its own range of whites
+  es.forEach(e => want(e, { state: 'on', kelvin: kOf(e) }));
+  later(es, 'turn_on', e => ({ color_temp_kelvin: kOf(e) }));
+  return true;
+}
+function stepColour(x, dir) {
+  const es = turning(x, 'colour'), ref = es[0];
+  if (!ref) return false;
+  const h = nextHue(ref.hue ?? 0, hueAsked[ref.id], dir);
+  es.forEach(e => { want(e, { state: 'on', hue: h, kelvin: null }); hueAsked[e.id] = h; });
+  later(es, 'turn_on', () => ({ hs_color: [h, 100] }));
+  return true;
 }
 
-// the house as Home Assistant has it: now, and again after every change
-r1.on('ha-areas', r => { latest = r; if (!settleTimer) apply(); });
-function apply() {
-  settleTimer = 0;
-  const r = latest; if (!r) return;
-  const keep = here()?.id;
-  problem = r.error || ''; noArea = r.noArea || 0;
-  areas = JSON.parse(JSON.stringify(r.areas || []));    // a copy: what a press shows at once must not change the house's own answer
-  for (const a of areas) {                              // lights combined into a light group show as the group only
-    const combined = new Set(a.entities.flatMap(e => e.members || []));
-    a.entities = a.entities.filter(e => !combined.has(e.id));
-  }
-  room = Math.max(0, areas.findIndex(a => a.id === keep));
-  sel = keep ? clamp(sel, 0, Math.max(0, list().length - 1)) : first(here());
-  render();
-}
-/** What was just done is shown at once; the house's own answer replaces it after SETTLE_MS. */
-function settle() { clearTimeout(settleTimer); settleTimer = setTimeout(apply, SETTLE_MS); }
-
-/** One command for each light or switch; dataFor gives a light its own values (its own range of whites). */
-async function send(es, action, dataFor = () => ({})) {
-  settle(); render();
-  const answers = await Promise.all(es.map(e => r1.haSet(e.id, action, dataFor(e))));
-  const refused = answers.find(r => r.error);
-  if (refused) { apply(); $('count').className = 'bad'; $('count').textContent = 'no answer'; console.log('rooms: ' + refused.error); }
-}
-
-/** the switch moves to its next choice; the selected tile stays selected */
-function nextChoice() {
-  const o = ['move', ...offers(here())];
-  wheelDoes = o[(o.indexOf(wheelDoes) + 1) % o.length];
-  render();
-}
-
-// a press: the switch moves to its next choice; a tile turns on or off ("All lights": off if any is on)
-function press() {
-  const item = list()[sel];
-  if (!item) return;
-  r1.vibrate(15);
-  if (item.dial) return nextChoice();
-  const es = (item.all || [item.one]).filter(e => e.state !== 'unavailable');
+/** A press on a light or switch: on, or off if any is on ("All lights": off if any is on). */
+function toggle(x) {
+  const es = targets(x).filter(e => e.state !== 'unavailable');
+  if (!es.length) return r1.vibrate(BUMP_MS);
   const to = es.some(e => e.state === 'on') ? 'off' : 'on';
   const changing = es.filter(e => e.state !== to);
-  changing.forEach(e => { e.state = to; });
-  if (changing.length) send(changing, 'turn_' + to);
+  changing.forEach(e => want(e, { state: to }));
+  r1.vibrate(TAP_MS);
+  if (to === 'off') setTimeout(() => r1.vibrate(TAP_MS), 120);
+  send(changing, 'turn_' + to);
+  paint();
 }
 
-// turn with the switch on a light's setting, or hold the button and turn: brighter, whiter or another colour, a step a click; one command goes out when the wheel rests.
-// "All lights" changes the lights that are on, or all of them when none is.
-let turnTimer = 0;
-const asked = {};             // the hue last asked of each light: a lamp reports a nearby one, and the next step goes on from what was asked
-function turn(dir) {
-  if (list()[sel]?.dial) sel = 1;                       // on the switch, the turn is for the tile next to it
-  const item = list()[sel];
-  if (!item) return;
-  let es = (item.all || [item.one]).filter(e => e.state !== 'unavailable' && can(e, sets()));
-  if (es.some(e => e.state === 'on')) es = es.filter(e => e.state === 'on');
-  const ref = es[0], up = dir === 'up' ? 1 : -1;
-  if (!ref) return;
-  let action = 'turn_on', dataFor;
-  if (sets() === 'bright') {
-    const p = clamp(Math.round(percent(ref) / STEP) * STEP + up * STEP, 0, 100);
-    es.forEach(e => { e.state = p ? 'on' : 'off'; e.brightness = p * 2.55; });
-    if (!p) action = 'turn_off';
-    dataFor = () => ({ brightness_pct: p });
-  } else if (sets() === 'warmth') {                  // up is cooler: the number of kelvin goes up
-    const lo = ref.min_kelvin || 2000, hi = ref.max_kelvin || 6500;
-    const k = Math.round(clamp((ref.kelvin || (lo + hi) / 2) + up * (hi - lo) / WARMTH_STEPS, lo, hi));
-    es.forEach(e => { e.state = 'on'; e.kelvin = clamp(k, e.min_kelvin || lo, e.max_kelvin || hi); });
-    dataFor = e => ({ color_temp_kelvin: e.kelvin });
-  } else {
-    const now = ref.hue ?? 0, last = asked[ref.id];
-    const near = last != null && Math.abs((now - last + 540) % 360 - 180) < 20;      // still the colour this page set
-    const h = (((near ? last : Math.round(now / HUE_STEP) * HUE_STEP) + up * HUE_STEP) % 360 + 360) % 360;
-    es.forEach(e => { e.state = 'on'; e.hue = h; e.kelvin = null; asked[e.id] = h; });
-    dataFor = () => ({ hs_color: [h, 100] });
+// ── asked values: a row shows what was asked at once, until the house reports it or PENDING_MS pass
+function want(e, fields) {
+  pending[e.id] = { want: { ...pending[e.id]?.want, ...fields }, until: Date.now() + SEND_MS + PENDING_MS };
+  noAnswer.delete(e.id);
+  setTimeout(() => { settle(e.id); paint(); }, SEND_MS + PENDING_MS + 50);
+}
+/** Does the reported entity e agree with what was asked? Only the values that were asked are compared. */
+function matches(asked, e) {
+  if (asked.state !== e.state) return false;
+  if (asked.state !== 'on') return true;
+  return (asked.brightness == null || Math.abs(percent(e) - Math.round(asked.brightness / 2.55)) <= 5)
+    && (asked.kelvin == null || (e.kelvin != null && Math.abs(e.kelvin - asked.kelvin) <= 150))
+    && (asked.hue == null || (e.hue != null && Math.abs((e.hue - asked.hue + 540) % 360 - 180) <= 20));
+}
+/** Drops what was asked of id once the house agrees, or once time is up; then "no answer" if it is still not on or off as asked. */
+function settle(id) {
+  const p = pending[id], e = reported[id];
+  if (!p) return;
+  if (e && matches(p.want, e)) delete pending[id];
+  else if (Date.now() >= p.until) { if (!e || e.state !== p.want.state) noAnswer.add(id); delete pending[id]; }
+}
+let sendTimer = 0;
+function later(es, action, dataFor) { clearTimeout(sendTimer); sendTimer = setTimeout(() => send(es, action, dataFor), SEND_MS); }
+/** One command for each light or switch; dataFor gives a light its own values (its own range of whites). */
+async function send(es, action, dataFor = () => ({})) {
+  const answers = await Promise.all(es.map(e => r1.haSet(e.id, action, dataFor(e))));
+  answers.forEach((r, i) => {
+    if (!r.error) return;
+    noAnswer.add(es[i].id); delete pending[es[i].id];
+    console.log('rooms: ' + r.error);
+  });
+  if (answers.some(r => r.error)) paint();
+}
+const failed = x => targets(x).some(e => noAnswer.has(e.id));
+
+// the house: now, and again after every change
+r1.on('ha-areas', r => { latest = r; apply(); });
+function apply() {
+  const r = latest;
+  problem = r.error || '';
+  // after an error the last rooms stay, under the note, so the rows are still there when the house answers again
+  if (!r.error) {
+    noArea = r.noArea || 0;
+    areas = JSON.parse(JSON.stringify(r.areas || []));    // a copy: the same answer goes to every page of the deck
+    for (const a of areas) {                              // lights combined into a light group show as the group only
+      const combined = new Set(a.entities.flatMap(e => e.members || []));
+      a.entities = a.entities.filter(e => !combined.has(e.id));
+    }
+    reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
+    Object.keys(pending).forEach(settle);
+    // a room, light or setting that has gone: up to the level that is still there
+    if (path[1] && !room(path[1])) path = ['house'];
+    else if (path[2] && !thingNow()) path.length = 2;
+    else if (path[3] && !KINDS[thingNow().kind].settings(thingNow()).some(s => s.key === path[3])) path.length = 3;
   }
-  settle(); r1.vibrate(8); render();
-  clearTimeout(turnTimer);
-  turnTimer = setTimeout(() => send(es, action, dataFor), 200);
+  draw();
 }
 
-// the wheel does what the switch says; on 'move' it walks the page, then the rooms, then leaves for the next page of the home deck
-r1.on('wheel', e => {
-  if (e.held) return turn(e.dir);
-  if (Date.now() - flippedAt < FLIP_REST_MS) return;
-  if (wheelDoes !== 'move') return turn(e.dir);
-  const d = e.dir === 'down' ? 1 : -1, n = list().length;
-  if (sel + d >= 0 && sel + d < n) { sel += d; r1.vibrate(8); return render(); }
-  const next = areas[room + d];
-  if (next) return go(room + d, d > 0 ? first(next) : list(next).length - 1);
-  r1.deck(d > 0 ? 'next' : 'prev');
-});
-function go(toRoom, toItem) { room = toRoom; sel = toItem; flippedAt = Date.now(); r1.vibrate(8); render(); }
-r1.on('button', e => { if (e.type === 'press') press(); });
-// by touch: tap the name for the next room, tap the switch for its next choice
-$('name').onclick = () => { if (areas.length > 1) go((room + 1) % areas.length, first(areas[(room + 1) % areas.length])); };
-$('wheel').onclick = () => { r1.vibrate(15); nextChoice(); };
+// ── where you are. path: ['house'], then a room's id, then a row's id (an entity, or 'all'), then a setting's key.
+let path = ['house'], sel = 0, builtKey = '';
+const selOf = {};             // the outlined stop of each level, kept while you are below it: path joined -> index
+let stops = [];               // the open level's wheel stops, in order: { el, run }
+let rows = [];                // the open level's painters: each fills in its row's parts
+const here = () => path.join('/');
+const thingNow = () => thing(path[1], path[2]);
 
-// in front: watch the house. Away (another page, or the screen off): stop, to save the battery
-r1.on('resume', e => {
-  front = true;
-  if (e && e.from !== 'back') wheelDoes = 'move';       // flipping in must not change a light
-  if (e && e.from === 'prev') { room = 0; sel = first(here()); }
-  else if (e && e.from === 'next' && areas.length) { room = areas.length - 1; sel = list().length - 1; }
-  render(); r1.haWatch();
+function levelName(i) {
+  if (i === 0) return 'Rooms';
+  if (i === 1) return room(path[1])?.name || '';
+  if (i === 2) { const x = thingNow(); return x ? short(x.name, room(path[1]).name) : ''; }
+  return SETTINGS[path[3]].name;
+}
+/** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted. */
+function levelKey() {
+  const x = thingNow();
+  if (path.length === 1) return here() + ' ' + areas.map(a => a.id);
+  if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + KINDS[x.kind].settings(x).length);
+  if (path.length === 3) return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
+  return here();
+}
+
+function openLevel(id) { selOf[here()] = sel; path.push(id); build(); r1.vibrate(TAP_MS); }
+function up() { selOf[here()] = sel; path.pop(); build(); r1.vibrate(10); }
+function jump(level) { selOf[here()] = sel; path.length = level + 1; build(); r1.vibrate(10); }
+/** The House page, with the outline on room at. */
+function house(at) { path = ['house']; selOf.house = at; build(); }
+
+function moveTo(i) {
+  stops[sel]?.el.classList.remove('sel', 'pressed');
+  sel = i;
+  stops[sel]?.el.classList.add('sel');
+  stops[sel]?.el.scrollIntoView({ block: 'nearest' });
+}
+
+/** A part of a row: one stop of the wheel. A tap on it is a press on it. go: it opens something, so it ends in ›. */
+function part(cls, run, go) {
+  const b = document.createElement('button');
+  b.className = 'part ' + cls;
+  if (cls === 'more') b.textContent = '›';
+  else b.innerHTML = '<span class="name"></span><span class="says"><span class="word"></span><span class="err" role="status"></span></span>' + (go ? '<span class="go" aria-hidden="true">›</span>' : '');
+  const i = stops.push({ el: b, run }) - 1;
+  // blur: in the desktop browser a focused button would take the space bar too
+  b.onclick = () => { b.blur(); moveTo(i); run(); };
+  return b;
+}
+function addRow(parts, paint) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.append(...parts);
+  // painted before it is on the page, so a new level shows at once instead of fading in its colours
+  paint();
+  $('list').append(row);
+  rows.push(paint);
+}
+/** Fills in a part: on fills it (for on/off things only), away dashes it, live shows the word in white. */
+function fill(b, name, word, { on = false, away = false, live = false, err = false } = {}) {
+  b.querySelector('.name').textContent = name;
+  b.querySelector('.word').textContent = word;
+  b.querySelector('.err').textContent = err ? 'no answer' : '';
+  b.classList.toggle('on', on);
+  b.classList.toggle('away', away);
+  b.classList.toggle('live', live);
+}
+
+/** Builds the open level's rows and breadcrumbs from scratch. Only on a change of level, or of what the level is made of. */
+function build() {
+  stops = []; rows = [];
+  $('list').textContent = '';
+  const a = room(path[1]), x0 = thingNow();
+  if (path.length === 1) areas.forEach(a => {
+    const b = part('main', () => openLevel(a.id), true);
+    addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, n ? n + ' on' : 'off', { live: n > 0 }); });
+  });
+  else if (path.length === 2) things(a).forEach(x => {
+    const id = x.id, kind = KINDS[x.kind], now = () => thing(a.id, id);
+    const main = part('main', () => kind.press(now()));
+    const more = kind.settings(x).length ? part('more', () => openLevel(id)) : null;
+    addRow([main, more].filter(Boolean), () => {
+      const x = now(), name = short(x.name, a.name);
+      fill(main, name, kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', err: failed(x) });
+      main.setAttribute('aria-pressed', x.state === 'on');
+      more?.setAttribute('aria-label', name + ' settings');
+    });
+  });
+  else if (path.length === 3) {
+    const kind = KINDS[x0.kind];
+    [POWER, ...kind.settings(x0)].forEach(s => {
+      const onoff = s.type === 'onoff';
+      const b = part('main', () => onoff ? kind.press(thingNow()) : openLevel(s.key), !onoff);
+      addRow([b], () => {
+        const x = thingNow();
+        fill(b, s.name, s.says(x), { on: onoff && x.state === 'on', away: x.state === 'unavailable', live: !onoff, err: failed(x) });
+        if (onoff) b.setAttribute('aria-pressed', x.state === 'on');
+      });
+    });
+  } else {
+    const s = SETTINGS[path[3]];
+    $('steps').textContent = '';
+    for (let i = 0; i < s.steps; i++) {
+      const seg = document.createElement('i');
+      seg.className = 'seg';
+      if (s.colour(i)) { seg.style.background = s.colour(i); seg.style.borderColor = s.colour(i); }
+      $('steps').append(seg);
+    }
+    $('value').setAttribute('aria-label', s.name);
+    $('value').setAttribute('aria-valuemax', s.steps - 1);
+  }
+  buildCrumbs();
+  builtKey = levelKey();
+  sel = clamp(selOf[here()] ?? 0, 0, Math.max(0, stops.length - 1));
+  paint();
+  moveTo(sel);
+}
+
+/**
+ * The breadcrumbs for the level names above this one: as many as fit (fits(labels) says whether they
+ * do), the earliest folded into one '…' that jumps to the last level it hides. The last name always stays.
+ */
+function collapse(names, fits) {
+  for (let cut = 0; ; cut++) {
+    const shownCrumbs = [...(cut ? [{ label: '…', level: cut - 1 }] : []), ...names.slice(cut).map((label, i) => ({ label, level: cut + i }))];
+    if (cut >= names.length - 1 || fits(shownCrumbs.map(c => c.label))) return shownCrumbs;
+  }
+}
+function buildCrumbs() {
+  const box = $('crumbs');
+  const put = crumbs => {
+    box.textContent = '';
+    crumbs.forEach((c, i) => {
+      if (i) box.append(Object.assign(document.createElement('span'), { className: 'sep', textContent: '›', ariaHidden: 'true' }));
+      const b = Object.assign(document.createElement('button'), { className: 'crumb', textContent: c.label });
+      b.onclick = () => jump(c.level);
+      box.append(b);
+    });
+  };
+  const names = path.slice(0, -1).map((_, i) => levelName(i));
+  put(collapse(names, labels => { put(labels.map(label => ({ label }))); return box.scrollWidth <= box.clientWidth; }));
+  box.lastChild?.classList.add('last');      // a name too long even alone ends in an ellipsis
+}
+
+function noteText() {
+  if (checkResult) return checkResult;
+  if (!latest) return 'Looking for the house';
+  if (problem) return problem;
+  if (!areas.length) return 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
+    + (noArea ? `${noArea} of yours ${noArea > 1 ? 'have' : 'has'} no area yet.` : 'Home Assistant has no lights or switches yet.');
+  return '';
+}
+
+/** Builds the level again if what it is made of changed; otherwise updates the rows in place. */
+function draw() { if (levelKey() !== builtKey) build(); else paint(); }
+
+/** Updates the text and classes of the open level's nodes. Creates no nodes. */
+function paint() {
+  const note = noteText(), open = path.length === 4;
+  $('note').textContent = note;
+  $('list').hidden = !!note || open;
+  $('open').hidden = !!note || !open;
+  $('title').textContent = levelName(path.length - 1);
+  const a = room(path[1]);
+  $('count').textContent = note || path.length > 2 ? '' : `${path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : onCount(a)} on`;
+  rows.forEach(p => p());
+  if (open && !note) paintOpen();
+}
+function paintOpen() {
+  const s = SETTINGS[path[3]], x = thingNow(), word = s.says(x), at = s.index(x), level = !s.colour(0);
+  const end = s.type === 'amount' && x.state !== 'unavailable' ? s.end(x) : 0;
+  $('value').textContent = word;
+  $('value').classList.toggle('long', word.length > 8);
+  $('value').setAttribute('aria-valuenow', Math.max(0, at));
+  $('value').setAttribute('aria-valuetext', word);
+  $('openerr').textContent = failed(x) ? 'no answer' : '';
+  [...$('steps').children].forEach((seg, i) => {
+    seg.classList.toggle('lit', level && i <= at);
+    seg.classList.toggle('at', !level && i === at);
+  });
+  $('minus').classList.toggle('end', end < 0);
+  $('plus').classList.toggle('end', end > 0);
+}
+
+/** One step of the open setting: a tick, or a bump at an end. */
+function stepOpen(dir) {
+  r1.vibrate(SETTINGS[path[3]].step(thingNow(), dir) ? TICK_MS : BUMP_MS);
+  paint();
+}
+$('minus').onclick = () => stepOpen(-1);
+$('plus').onclick = () => stepOpen(1);
+$('done').onclick = () => { $('done').blur(); up(); };
+
+// ── the inputs. The wheel acts on what is outlined: it moves in a list, it changes an open setting.
+// A press does what the outlined thing says.
+r1.on('wheel', e => {
+  const dir = e.dir === 'down' ? 1 : -1;
+  if (noteText()) { if (path.length === 1) r1.deck(dir > 0 ? 'next' : 'prev'); return; }
+  if (path.length === 4) return stepOpen(e.dir === 'up' ? 1 : -1);
+  const to = sel + dir;
+  if (to >= 0 && to < stops.length) { moveTo(to); return r1.vibrate(TICK_MS); }
+  // the House page is a page of the deck: past its ends the deck flips. Every list below it goes round.
+  if (path.length === 1) return r1.deck(dir > 0 ? 'next' : 'prev');
+  if (!stops.length) return;
+  moveTo((to + stops.length) % stops.length);
+  r1.vibrate(BUMP_MS);
 });
-r1.on('pause', () => { front = false; r1.haUnwatch(); });
-setInterval(() => { if (front && problem) r1.haWatch(); }, RETRY_MS);
-render(); if (front) r1.haWatch();
+const pressable = () => path.length === 4 ? $('done') : stops[sel]?.el;
+const unpress = () => document.querySelectorAll('.pressed').forEach(el => el.classList.remove('pressed'));
+// "down" and "up" show the press at once: "press" itself comes about 0.3 s after the button is let go
+r1.on('button', e => {
+  if (e.type === 'down') pressable()?.classList.add('pressed');
+  else if (e.type === 'up') unpress();
+  else if (e.type === 'press' && !noteText()) path.length === 4 ? up() : stops[sel]?.run();
+});
+// a double press or a swipe to the right: up one level. On the House page the deck shows the clock.
+r1.on('back', e => {
+  unpress();
+  if (path.length > 1) { up(); if (e) e.handled = true; }
+  else if (!r1.inDeck) r1.home();
+});
+
+/**
+ * Runs the checks of the logic that can break quietly, and writes "checks pass" or the first failure on
+ * the screen. Commands go to a recorder, so the check never reaches the house.
+ */
+function check() {
+  const sent = [];
+  r1.haSet = async (id, action, data) => { sent.push([id, action, data]); return { ok: true }; };
+  r1.vibrate = r1.deck = () => {};
+  const ok = (cond, what) => { if (!cond) throw new Error(what); };
+  try {
+    ok(matches({ state: 'on', brightness: 153 }, { state: 'on', brightness: 163 }), '64% agrees with 60%');
+    ok(!matches({ state: 'on', brightness: 153 }, { state: 'on', brightness: 179 }), '70% does not agree with 60%');
+    ok(!matches({ state: 'off' }, { state: 'on', brightness: 0 }), 'on does not agree with off');
+    ok(matches({ state: 'on', hue: 5 }, { state: 'on', hue: 350 }), 'a hue agrees across 0 degrees');
+    ok(!matches({ state: 'on', kelvin: 2700 }, { state: 'on', kelvin: 2900 }), '2900K does not agree with 2700K');
+
+    const names = ['Rooms', 'Living room', 'Corner light'], labels = cs => cs.map(c => c.label).join(' › ');
+    ok(labels(collapse(names, () => true)) === names.join(' › '), 'breadcrumbs that fit are all shown');
+    const cut = collapse(names, l => l.join(' › ').length <= 20);
+    ok(labels(cut) === '… › Corner light' && cut[0].level === 1, 'the earliest breadcrumbs fold into …');
+    ok(collapse(names, () => false).length === 2, 'the last breadcrumb stays when none fit');
+
+    ok(nextBrightness(100, 1) === 100 && nextBrightness(4, -1) === 0 && nextBrightness(63, 1) === 70, 'brightness steps and stops at its ends');
+    ok(nextKelvin(6500, 2000, 6500, 1) === 6500 && nextKelvin(2000, 2000, 6500, -1) === 2000 && nextKelvin(2000, 2000, 6500, 1) === 2450, 'warmth steps and stops at its ends');
+    ok(nextHue(350, null, 1) === 0 && nextHue(0, null, -1) === 345 && nextHue(33, 30, 1) === 45, 'colour goes round');
+    ok(hueWord(60) === 'yellow' && hueWord(30) === 'orange' && hueWord(350) === 'red' && hueWord(240) === 'blue', 'a hue has the word people use for it');
+
+    latest = { areas: [{ id: 'den', name: 'Den', entities: [
+      { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
+      { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
+      { id: 'switch.c', name: 'Fan', state: 'off' }] }] };
+    apply(); openLevel('den');
+    const before = [...$('list').querySelectorAll('button')], lamp = stops.findIndex(s => s.el.textContent.includes('lamp'));
+    moveTo(lamp); stops[lamp].run();
+    ok(sent.length === 1 && sent[0][0] === 'light.a' && sent[0][1] === 'turn_on', 'a press turns the lamp on');
+    apply();                                          // the house still reports it off
+    const after = [...$('list').querySelectorAll('button')];
+    ok(after.length === before.length && after.every((b, i) => b === before[i]), 'a press and a report change the rows in place');
+    ok(stops[lamp].el.classList.contains('on') && stops[lamp].el.textContent.includes('100%'), 'the row shows what was asked');
+    stops[lamp + 1].run(); stops[1].run();            // the lamp's settings, then Brightness
+    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 1, 'opening a setting sends nothing');
+    checkResult = 'checks pass';
+  } catch (err) {
+    checkResult = 'check failed: ' + err.message;
+  }
+  paint();
+}
+
+let front = !r1.inDeck, pausedAt = 0;     // in the home deck this page waits for 'resume'; opened by itself it starts at once
+if (location.hash === '#check') check();
+else {
+  // in front: watch the house. Away (another page, or the screen off): stop, to save the battery.
+  // Flipped to, or back after REST_MS: the House page, so a turn never changes a light on a screen nobody remembers opening.
+  r1.on('resume', e => {
+    front = true; unpress();
+    const from = e?.from || 'back';
+    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, areas.length - 1) : 0);
+    r1.haWatch();
+  });
+  // a hold shows Penguin Frog and pauses this page before any "up" arrives
+  r1.on('pause', () => { front = false; pausedAt = Date.now(); unpress(); r1.haUnwatch(); });
+  setInterval(() => { if (front && problem) r1.haWatch(); }, RETRY_MS);
+  r1.deckPages(1, 0);
+  build();
+  if (front) r1.haWatch();
+}
 </script>
 </body>
 </html>

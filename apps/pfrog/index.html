@@ -99,9 +99,10 @@ r1.on('assist', show);
 
 // ── hold to talk: the side button, or a finger on him
 let downAt = 0;
-function down() { if (downAt) return; downAt = Date.now(); r1.vibrate(20); r1.assistStart(); }
+// held: the home deck already waited its hold time before sending "down", so this is not a tap
+function down(held) { if (downAt) return; downAt = Date.now() - (held ? TAP_MS : 0); r1.vibrate(20); r1.beep(); r1.assistStart(); }
 function up() { if (!downAt) return; const tap = Date.now() - downAt < TAP_MS; downAt = 0; tap ? r1.assistCancel() : r1.assistStop(); }
-r1.on('button', e => { if (e.type === 'down') down(); else if (e.type === 'up') up(); });
+r1.on('button', e => { if (e.type === 'down') down(e.held); else if (e.type === 'up') up(); });
 $('frog').addEventListener('pointerdown', e => { $('frog').setPointerCapture(e.pointerId); down(); });
 $('frog').addEventListener('pointerup', up);
 $('frog').addEventListener('pointercancel', up);

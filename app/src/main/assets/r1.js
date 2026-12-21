@@ -4,9 +4,11 @@
 //
 // Events:   r1.on('wheel',  e => e.dir)          // 'up' | 'down'
 //           r1.on('button', e => e.type)         // 'down' | 'up' | 'press' | 'longpress' | 'cancel' (Camera: the press was the start of a double press)
+//                                                // a double press of the side button is 'back', a triple press sleeps
 //           r1.on('motion', e => e.kind, e.x...) // after r1.motion(true); kind 'accel' | 'gyro'
-//           r1.on('back',   () => ...)           // back gesture on the home screen
-// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.speak(text, 'en-US'),
+//           r1.on('back',   e => ...)            // back key, back swipe or double press, where the page takes it;
+//                                                // on the home deck a page sets e.handled = true when it used it
+// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.beep(), r1.speak(text, 'en-US'),
 //           r1.motion(true|false), r1.apps(), r1.info()
 // Camera/microphone: the standard navigator.mediaDevices.getUserMedia(...)
 (function () {
@@ -95,6 +97,7 @@
     speaking() { return N ? N.speaking() : false; },
     openDev() { N && N.openDev(); },
     vibrate(ms = 30) { N && N.vibrate(ms); },
+    beep() { N && N.beep && N.beep(); },
     speak(text, lang = 'en-US') {
       if (N) N.speak(String(text), lang);
       else if (window.speechSynthesis) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang }));
@@ -178,6 +181,10 @@
     { id: 'pond', name: 'Pond', entities: [
       { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
       { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },
+    { id: 'kitchen', name: 'Kitchen', entities: [
+      { id: 'light.kitchen', name: 'Kitchen light', state: 'on', brightness: 255, dims: true, modes: ['color_temp'],
+        kelvin: 4000, min_kelvin: 2700, max_kelvin: 6500 },
+      { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
   function fakeSet(entity, action, data) {
     const e = fakeHouse.flatMap(a => a.entities).find(e => e.id === entity);
@@ -204,12 +211,13 @@
     for (const fn of handlers[type] || []) { try { fn(detail); } catch (e) { console.error(e); } }
   };
   // In the Mac browser (dev mode) simulate the controls from the keyboard:
-  // arrow up/down = wheel, space = button.
+  // arrow up/down = wheel, space = button, Escape = back.
   if (!N) {
     addEventListener('keydown', e => {
       if (e.key === 'ArrowUp') __r1emit('wheel', { dir: 'up' });
       else if (e.key === 'ArrowDown') __r1emit('wheel', { dir: 'down' });
       else if (e.key === ' ' && !e.repeat) { __r1emit('button', { type: 'down' }); }
+      else if (e.key === 'Escape') __r1emit('back', {});
     });
     addEventListener('keyup', e => {
       if (e.key === ' ') { __r1emit('button', { type: 'up' }); __r1emit('button', { type: 'press' }); }

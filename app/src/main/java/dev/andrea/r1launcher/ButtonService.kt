@@ -10,7 +10,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  * accessibility services), so button-remap.sh maps the button to F12 with the WAKE flag:
  * it still wakes the screen, and while the screen is on it arrives here as F12.
  * In the launcher the events go to MainActivity (press = Penguin Frog / the app's action, hold = our power menu);
- * in any other app a press opens Penguin Frog, a double press sleeps and a hold opens Android's power menu.
+ * in any other app a press opens Penguin Frog, a double press is Android's back, a triple press sleeps
+ * and a hold opens Android's power menu.
  *
  * Power off / restart: apps cannot do it (REBOOT/SHUTDOWN are system-only permissions), so
  * powerAction() opens Android's own power menu and taps "Power off" / "Restart" in it.
@@ -20,7 +21,7 @@ class ButtonService : AccessibilityService() {
     private val outside = SideButton(onEvent = { when (it) {
         "longpress" -> powerMenu()
         "press" -> openAssist()        // single press: back to the launcher, in Penguin Frog
-    } }, sleep = { sleepNow() }, powerMenu = { powerMenu() })
+    } }, sleep = { sleepNow() }, back = { performGlobalAction(GLOBAL_ACTION_BACK) }, powerMenu = { powerMenu() })
 
     private fun openAssist() = runCatching {
         startActivity(android.content.Intent(this, MainActivity::class.java)

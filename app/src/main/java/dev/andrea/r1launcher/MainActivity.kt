@@ -82,12 +82,12 @@ class MainActivity : Activity(), SensorEventListener {
     private var headingOn = false
     private val main = Handler(Looper.getMainLooper())
 
-    /** Side button: press = the app's action, double press = sleep, hold 3 s = power menu. */
+    /** Side button: press = the app's action, double press = back, triple press = sleep, hold 1 s = power menu. */
     private val sideButton by lazy {
-        SideButton(onEvent = { onButton(it) }, sleep = { sleepNow() }, powerMenu = { KeyBus.service?.powerMenu() },
-            // instant press (no 300 ms wait for a double press) in the Camera, in the menu and in pages that
-            // take the button (Settings, Share menu): a double press still sleeps
-            instant = { dock.visibility == View.VISIBLE || pageWantsButton || web.url?.contains("/apps/camera/") == true },
+        SideButton(onEvent = { onButton(it) }, sleep = { sleepNow() }, back = { onBack() }, powerMenu = { KeyBus.service?.powerMenu() },
+            // only the Camera gets its press at once (the shutter); anywhere else the first press of a
+            // double press would act before the back arrives
+            instant = { web.url?.contains("/apps/camera/") == true },
             hold = { pageWantsHold && dock.visibility != View.VISIBLE })
     }
     private lateinit var root: android.widget.FrameLayout
@@ -723,10 +723,13 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        // a page that closes its own menu / full view on back: a swipe from the left edge is a plain back for it
+        // a page that closes its own menu / full view on back: a swipe from the left edge is a plain back for it.
+        // On the home deck the swipe to the right can start anywhere: the strip is under 3 mm wide, and no
+        // page of the deck uses a drag to the right for anything else.
         if (pageWantsBack && dock.visibility != View.VISIBLE && !backAnimating) {
+            val onDeck = !canGoBackInApp()
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { pageSwipeX = if (ev.x < LEFT_EDGE_PX) ev.x else -1f; pageSwipeY = ev.y; pageSwiping = false }
+                android.view.MotionEvent.ACTION_DOWN -> { pageSwipeX = if (onDeck || ev.x < LEFT_EDGE_PX) ev.x else -1f; pageSwipeY = ev.y; pageSwiping = false }
                 android.view.MotionEvent.ACTION_MOVE -> if (pageSwipeX >= 0 && !pageSwiping) {
                     val dx = ev.x - pageSwipeX
                     if (dx > 60 && dx > Math.abs(ev.y - pageSwipeY)) {
@@ -738,7 +741,8 @@ class MainActivity : Activity(), SensorEventListener {
                 }
             }
             if (pageSwiping) { if (ev.actionMasked == android.view.MotionEvent.ACTION_UP || ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) { pageSwiping = false; pageSwipeX = -1f }; return true }
-            if (pageSwipeX >= 0) return super.dispatchTouchEvent(ev)
+            // on the deck every touch is a possible swipe, so the menu's swipe up from the bottom edge is still looked for below
+            if (pageSwipeX >= 0 && !onDeck) return super.dispatchTouchEvent(ev)
         }
         // swipe from the left edge: the page follows the finger and slides out to the right
         if (dock.visibility != View.VISIBLE && !backAnimating) {
@@ -868,11 +872,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
-                if (event.action == KeyEvent.ACTION_UP) {
-                    if (dock.visibility == View.VISIBLE) hideDock()
-                    else if (!canGoBackInApp() || pageWantsBack) emit("back", JSONObject())
-                    else startBackKey()
-                }
+                if (event.action == KeyEvent.ACTION_UP) onBack()
                 return true
             }
             // Fallback when the accessibility service is off (some builds deliver these).
@@ -885,6 +885,13 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun onSideButton(event: KeyEvent) = sideButton.handle(event)
+
+    /** Back, from the back key or a double press: closes the menu, else the page or the history goes back. */
+    private fun onBack() {
+        if (dock.visibility == View.VISIBLE) hideDock()
+        else if (!canGoBackInApp() || pageWantsBack) emit("back", JSONObject())
+        else startBackKey()
+    }
     /** Photos are written one after the other, away from the page and the UI thread. */
     private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
 
@@ -900,7 +907,7 @@ class MainActivity : Activity(), SensorEventListener {
         emit("button", JSONObject().put("type", type))
     }
 
-    /** Double press: screen off (needs the accessibility service "R1 Launcher: side button"). */
+    /** Triple press: screen off (needs the accessibility service "R1 Launcher: side button"). */
     private fun sleepNow() {
         hideDock()
         if (KeyBus.service?.sleepNow() != true) r1Vibrate(80)
@@ -980,6 +987,9 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface fun openDev() { main.post { go(DEV_URL) } }
         @JavascriptInterface fun home() { main.post { go(HOME_URL) } }
+
+        /** A short tone on the media stream. */
+        @JavascriptInterface fun beep() { main.post { beep(android.media.AudioManager.STREAM_MUSIC) } }
 
         @JavascriptInterface fun vibrate(ms: Int) {
             val v = getSystemService(Vibrator::class.java) ?: return
