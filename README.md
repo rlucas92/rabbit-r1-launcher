@@ -76,7 +76,7 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   spoken on the R1. A press in another app opens it. See [Penguin Frog](#penguin-frog-home-assistant).
 - **Home deck** (this fork): the home screen is a deck of pages that the wheel flips: the clock, Penguin Frog,
   then **Rooms**, a list of the house's rooms (Home Assistant areas). A press opens a room: a row for each
-  light and switch, to turn it on or off. A light's brightness, warmth and colour each open on a screen of
+  scene, to run it, and each light and switch, to turn it on or off. A light's brightness, warmth and colour each open on a screen of
   their own, where the wheel changes the value. A double press goes back a level. Past a page's end the
   wheel flips on; past the last page it opens the app menu. Hold the button to talk to Penguin Frog from any
   page. See [The home deck and Rooms](#the-home-deck-and-rooms).
@@ -291,8 +291,8 @@ No action needs the wheel and the button together.
 
 | Level | Shows | The wheel | A press |
 |---|---|---|---|
-| House | A row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light or switch, and how many are on | Moves the outline. Past the first or last row it flips the deck | Opens the room |
-| Room | A row for each light and switch. A light's row has two parts: on/off, and `›` | Moves the outline over each part. The list loops | Turns it on or off, or opens the light's settings |
+| House | A row for each [scene](https://www.home-assistant.io/integrations/scene/) with no area, then a row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light, switch or scene, and how many are on | Moves the outline. Past the first or last row it flips the deck | Runs the scene, or opens the room |
+| Room | A row for each scene, then each light and switch. A light's row has two parts: on/off, and `›` | Moves the outline over each part. The list loops | Runs the scene, turns it on or off, or opens the light's settings |
 | Light settings | Power, then what the light offers: Brightness, Warmth, Colour | Moves the outline. The list loops | Power turns the light on or off. Another row opens that setting |
 | Open setting | One value on the whole screen, and a scale that shows where it is | Changes the value, and the light follows | Closes it |
 
@@ -303,7 +303,7 @@ the left edge, so their own sideways gestures keep working. After more than two 
 Hidden entities are left out, and so are a device's settings (entity category "config" or "diagnostic", such
 as a voice satellite's mute switch). To keep something else off the page, hide the entity in Home Assistant.
 Lights that Home Assistant combines into a [light group](https://www.home-assistant.io/integrations/group/)
-show as the group's one row. A room with two or more lights starts with an **All lights** row: on/off turns
+show as the group's one row. A room with two or more lights has an **All lights** row after its scenes: on/off turns
 them all off if any is on, and on otherwise; its settings change the lights that are on.
 
 On an open setting one click of the wheel is 10% of brightness (down to 0, which turns the light off), a
@@ -312,13 +312,14 @@ Brightness and warmth stop at their ends; colour goes round. Opening a setting c
 changes when the wheel turns.
 
 A row shows what you asked for at once and keeps it until Home Assistant reports the same, or three seconds
-pass. If Home Assistant refuses or does not answer, the row says "no answer".
+pass. A scene's row says "done" for three seconds after a press. If Home Assistant refuses or does not
+answer, the row says "no answer".
 
 While Rooms is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
 as it happens; it closes when you flip away or the screen goes off.
 
-A page can only turn on or off the lights and switches in that list, and give a light a brightness, a colour
-temperature or a hue and saturation; the launcher checks each value's range. The address and the token stay in the
+A page can only turn on or off the lights and switches in that list, give a light a brightness, a colour
+temperature or a hue and saturation, and run the scenes in that list; the launcher checks each value's range. The address and the token stay in the
 native part of the launcher, as for Penguin Frog.
 
 To change the deck, edit `DECK` in `app/src/main/assets/home/index.html` (folder names from `apps/`) and
@@ -327,7 +328,8 @@ its ends, and has `"deck": true` in its manifest so the app menu opens it in the
 to the page in front first: a page that used it sets `handled` on the event, and otherwise the clock comes
 back. To restyle Rooms, edit `apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms` and go
 back to the home screen. Why Rooms works this way, and how other kinds of device and scenes are meant to fit,
-is in [docs/rooms-design.md](docs/rooms-design.md).
+is in [docs/rooms-design.md](docs/rooms-design.md). The rules to keep when adding a page or a feature for this
+device are in [docs/designing-for-the-r1.md](docs/designing-for-the-r1.md).
 
 `tools/deck-check.sh` turns the real wheel device over USB and checks which page comes to the front; it never
 presses. `tools/button-check.sh` presses the real side button over USB, away from Rooms, and checks that two
@@ -335,14 +337,15 @@ presses go back and three sleep. `node tools/r1-eval.mjs '<expression>'` runs Ja
 page on the R1, to look at what a page holds. Opening `apps/rooms/index.html#check` runs the page's own
 checks and never connects to the house.
 
-Limits: Rooms has lights and switches only (no scenes, covers, fans or media players). A press is sent 0.3
+Limits: Rooms has lights, switches and scenes only (no scripts, covers, fans or media players). Every scene
+is its own row: many scenes make a long list. A press is sent 0.3
 seconds after the button is let go, because it may be the first of two. Penguin Frog can miss what is said
 in the first third of a second of a hold: wait for the tone. A lamp may report a slightly different white or
 hue than the one asked for.
 
 Tried on an R1 on 2026-12-20: both check scripts, the page's own checks, and every level of Rooms by wheel,
-press, double press and back swipe with the commands recorded instead of sent. Not tried yet: a spoken command after
-the tone, and a real light followed through a change.
+press, double press and back swipe with the commands recorded instead of sent, a scene's row among them.
+Not tried yet: a spoken command after the tone, a real light followed through a change, and a real scene run.
 
 The WebView that CipherOS 7.0 ships (133) stopped the launcher once, right after an install, with
 "Detected dangling raw_ptr" on its network thread while one page load was cut short by another. Ten tries
@@ -438,7 +441,7 @@ app/src/main/java/…/MainActivity.kt   WebView, bridge, menu, power menu, back 
 app/src/main/java/…/SideButton.kt      press / double / hold logic
 app/src/main/java/…/ButtonService.kt   accessibility service (side button everywhere, power actions)
 app/src/main/java/…/Assist.kt          Penguin Frog: one voice command through Home Assistant's Assist pipeline
-app/src/main/java/…/HomeAssistant.kt   Rooms: lights and switches by area, over Home Assistant's WebSocket API
+app/src/main/java/…/HomeAssistant.kt   Rooms: lights, switches and scenes by area, over Home Assistant's WebSocket API
 app/src/main/java/…/NotifService.kt    notification listener (+ demo mode)
 app/src/main/java/…/GmailWatcher.kt    Gmail over IMAP
 app/src/main/java/…/PhotoServer.kt     Wi-Fi photo page (http + https with a local CA)

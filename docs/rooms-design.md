@@ -1,6 +1,7 @@
 # Rooms: design
 
 Status: chosen by the owner on 20 Dec 2026. The build steps are in [rooms-plan.md](rooms-plan.md).
+The rules that carry over to other pages are in [designing-for-the-r1.md](designing-for-the-r1.md).
 
 Rooms is the part of the home deck that controls the house through Home Assistant. This note redesigns how
 it is used, and sets the patterns that later device types, scenes and other functions build on. The first
@@ -183,8 +184,9 @@ Not in the prototype. Here to check that the patterns hold.
 Two more setting types cover all of it: *choice* (the wheel picks one from a list) and *action* (a press
 runs it).
 
-- **Scenes**: a room's scenes are rows at the top of the room. Scenes with no room are on the House page,
-  above the rooms. Many scenes fold into one row, `Scenes ›`.
+- **Scenes**: built. A room's scenes are its first rows, by name, above All lights. Scenes with no area are
+  rows on the House page, above the rooms. A press runs the scene and the row says "done". Folding many
+  scenes into one `Scenes ›` row is not built.
 - **Order of rooms**: by name today. Later from Home Assistant's floors, or the most used first.
 - **Other Home Assistant functions** go on the House page as rows: everything off, a running timer, what is
   playing.

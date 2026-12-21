@@ -97,9 +97,10 @@ const COLOUR_MODES = ['hs', 'rgb', 'xy', 'rgbw', 'rgbww'];                      
 const WARM = [255, 147, 41], COOL = [201, 226, 255];                                    // the warmest and coolest white, drawn on the warmth scale
 
 // ── the house as Home Assistant reported it, and what this page asked of it since
-let latest = null, problem = '', noArea = 0, areas = [], reported = {};
+let latest = null, problem = '', noArea = 0, areas = [], scenes = [], reported = {};
 const pending = {};           // entity id -> { want: { state, brightness, kelvin, hue }, until }: shown over the report until it agrees
 const noAnswer = new Set();   // entity ids whose last command was refused or not carried out: their row says "no answer"
+const doneUntil = {};         // scene id -> when its row stops saying "done"
 const hueAsked = {};          // the hue last asked of each light: a lamp reports a nearby one, and the next step goes on from what was asked
 let checkResult = '';
 
@@ -133,19 +134,19 @@ function together(lights, what = 'bright') {
 }
 
 const room = id => areas.find(a => a.id === id);
-/** A room's rows, as shown: All lights first when there are two or more lights, then each light and switch. */
+/** A room's rows, as shown: its scenes, then All lights when there are two or more lights, then each light and switch. */
 function things(a, what) {
   if (!a) return [];
   const es = a.entities.map(shown).filter(e => KINDS[e.kind]);
   const lights = es.filter(e => e.kind === 'light');
-  return [...(lights.length > 1 ? [together(lights, what)] : []), ...es];
+  return [...es.filter(e => e.kind === 'scene'), ...(lights.length > 1 ? [together(lights, what)] : []), ...es.filter(e => e.kind !== 'scene')];
 }
 const thing = (roomId, id) => things(room(roomId), path[3]).find(x => x.id === id);
 const onCount = a => a.entities.map(shown).filter(e => e.state === 'on').length;
 
 // ── kinds of device, and the types of setting they are made of. A kind says what its row says, what a
 // press does, and which settings it has. A setting is 'onoff', 'amount' (stops at two ends) or 'round'.
-// Later kinds (scenes, fans, blinds...) are added here.
+// Later kinds (fans, blinds...) are added here.
 const POWER = { key: 'power', name: 'Power', type: 'onoff', says: onWord };
 const SETTINGS = {
   bright: { key: 'bright', name: 'Brightness', type: 'amount', step: stepBrightness,
@@ -169,6 +170,7 @@ const KINDS = {
   light: { says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
     settings: x => ['bright', 'warmth', 'colour'].filter(w => can(x, w)).map(w => SETTINGS[w]) },
   switch: { says: onWord, press: toggle, settings: () => [] },
+  scene: { says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : 'scene', press: runScene, settings: () => [] },
 };
 const lo = x => x.min_kelvin || 2000, hi = x => x.max_kelvin || 6500;
 
@@ -229,6 +231,18 @@ function toggle(x) {
   paint();
 }
 
+/** A press on a scene: runs it, and its row says "done" for PENDING_MS. A scene has no state to wait for. */
+function runScene(x) {
+  if (x.state === 'unavailable') return r1.vibrate(BUMP_MS);
+  r1.vibrate(TAP_MS);
+  noAnswer.delete(x.id);
+  doneUntil[x.id] = Date.now() + PENDING_MS;
+  setTimeout(paint, PENDING_MS + 50);
+  send([x], 'turn_on');
+  paint();
+}
+const justRan = x => doneUntil[x.id] > Date.now();
+
 // ── asked values: a row shows what was asked at once, until the house reports it or PENDING_MS pass
 function want(e, fields) {
   pending[e.id] = { want: { ...pending[e.id]?.want, ...fields }, until: Date.now() + SEND_MS + PENDING_MS };
@@ -257,7 +271,7 @@ async function send(es, action, dataFor = () => ({})) {
   const answers = await Promise.all(es.map(e => r1.haSet(e.id, action, dataFor(e))));
   answers.forEach((r, i) => {
     if (!r.error) return;
-    noAnswer.add(es[i].id); delete pending[es[i].id];
+    noAnswer.add(es[i].id); delete pending[es[i].id]; delete doneUntil[es[i].id];
     console.log('rooms: ' + r.error);
   });
   if (answers.some(r => r.error)) paint();
@@ -272,6 +286,7 @@ function apply() {
   // after an error the last rooms stay, under the note, so the rows are still there when the house answers again
   if (!r.error) {
     noArea = r.noArea || 0;
+    scenes = r.scenes || [];
     areas = JSON.parse(JSON.stringify(r.areas || []));    // a copy: the same answer goes to every page of the deck
     for (const a of areas) {                              // lights combined into a light group show as the group only
       const combined = new Set(a.entities.flatMap(e => e.members || []));
@@ -304,7 +319,7 @@ function levelName(i) {
 /** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted. */
 function levelKey() {
   const x = thingNow();
-  if (path.length === 1) return here() + ' ' + areas.map(a => a.id);
+  if (path.length === 1) return here() + ' ' + scenes.map(s => s.id) + ' ' + areas.map(a => a.id);
   if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + KINDS[x.kind].settings(x).length);
   if (path.length === 3) return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
   return here();
@@ -313,7 +328,7 @@ function levelKey() {
 function openLevel(id) { selOf[here()] = sel; path.push(id); build(); r1.vibrate(TAP_MS); }
 function up() { selOf[here()] = sel; path.pop(); build(); r1.vibrate(10); }
 function jump(level) { selOf[here()] = sel; path.length = level + 1; build(); r1.vibrate(10); }
-/** The House page, with the outline on room at. */
+/** The House page, with the outline on stop at: its scenes come first, then its rooms. */
 function house(at) { path = ['house']; selOf.house = at; build(); }
 
 function moveTo(i) {
@@ -333,6 +348,18 @@ function part(cls, run, go) {
   // blur: in the desktop browser a focused button would take the space bar too
   b.onclick = () => { b.blur(); moveTo(i); run(); };
   return b;
+}
+/** A row for a light, switch or scene: a press on it does what its kind says, and › opens its settings. now() gives it as shown now. */
+function thingRow(x, now, nameOf) {
+  const kind = KINDS[x.kind];
+  const main = part('main', () => kind.press(now()));
+  const more = kind.settings(x).length ? part('more', () => openLevel(x.id)) : null;
+  addRow([main, more].filter(Boolean), () => {
+    const x = now(), name = nameOf(x);
+    fill(main, name, kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x) });
+    if (x.kind !== 'scene') main.setAttribute('aria-pressed', x.state === 'on');
+    more?.setAttribute('aria-label', name + ' settings');
+  });
 }
 function addRow(parts, paint) {
   const row = document.createElement('div');
@@ -358,21 +385,14 @@ function build() {
   stops = []; rows = [];
   $('list').textContent = '';
   const a = room(path[1]), x0 = thingNow();
-  if (path.length === 1) areas.forEach(a => {
-    const b = part('main', () => openLevel(a.id), true);
-    addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, n ? n + ' on' : 'off', { live: n > 0 }); });
-  });
-  else if (path.length === 2) things(a).forEach(x => {
-    const id = x.id, kind = KINDS[x.kind], now = () => thing(a.id, id);
-    const main = part('main', () => kind.press(now()));
-    const more = kind.settings(x).length ? part('more', () => openLevel(id)) : null;
-    addRow([main, more].filter(Boolean), () => {
-      const x = now(), name = short(x.name, a.name);
-      fill(main, name, kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', err: failed(x) });
-      main.setAttribute('aria-pressed', x.state === 'on');
-      more?.setAttribute('aria-label', name + ' settings');
+  if (path.length === 1) {
+    scenes.forEach(s => thingRow(shown(s), () => shown(scenes.find(t => t.id === s.id)), x => x.name));
+    areas.forEach(a => {
+      const b = part('main', () => openLevel(a.id), true);
+      addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, n ? n + ' on' : 'off', { live: n > 0 }); });
     });
-  });
+  }
+  else if (path.length === 2) things(a).forEach(x => thingRow(x, () => thing(a.id, x.id), x => short(x.name, a.name)));
   else if (path.length === 3) {
     const kind = KINDS[x0.kind];
     [POWER, ...kind.settings(x0)].forEach(s => {
@@ -433,7 +453,7 @@ function noteText() {
   if (checkResult) return checkResult;
   if (!latest) return 'Looking for the house';
   if (problem) return problem;
-  if (!areas.length) return 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
+  if (!areas.length && !scenes.length) return 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
     + (noArea ? `${noArea} of yours ${noArea > 1 ? 'have' : 'has'} no area yet.` : 'Home Assistant has no lights or switches yet.');
   return '';
 }
@@ -537,7 +557,8 @@ function check() {
     latest = { areas: [{ id: 'den', name: 'Den', entities: [
       { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
       { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
-      { id: 'switch.c', name: 'Fan', state: 'off' }] }] };
+      { id: 'switch.c', name: 'Fan', state: 'off' },
+      { id: 'scene.d', name: 'Evening', state: 'unknown' }] }] };
     apply(); openLevel('den');
     const before = [...$('list').querySelectorAll('button')], lamp = stops.findIndex(s => s.el.textContent.includes('lamp'));
     moveTo(lamp); stops[lamp].run();
@@ -546,8 +567,15 @@ function check() {
     const after = [...$('list').querySelectorAll('button')];
     ok(after.length === before.length && after.every((b, i) => b === before[i]), 'a press and a report change the rows in place');
     ok(stops[lamp].el.classList.contains('on') && stops[lamp].el.textContent.includes('100%'), 'the row shows what was asked');
+    const evening = stops.findIndex(s => s.el.textContent.includes('Evening'));
+    ok(evening === 0, "a room's scenes are its first rows");
+    stops[evening].run();
+    ok(sent.length === 2 && sent[1][0] === 'scene.d' && sent[1][1] === 'turn_on', 'a press runs the scene');
+    latest.areas[0].entities[3].state = new Date().toISOString(); apply();     // the house reports when it ran
+    ok(stops[evening].el.textContent.includes('done') && !stops[evening].el.hasAttribute('aria-pressed'), 'the scene says done');
+    ok([...$('list').querySelectorAll('button')].every((b, i) => b === before[i]), 'a scene and its report change the rows in place');
     stops[lamp + 1].run(); stops[1].run();            // the lamp's settings, then Brightness
-    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 1, 'opening a setting sends nothing');
+    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 2, 'opening a setting sends nothing');
     checkResult = 'checks pass';
   } catch (err) {
     checkResult = 'check failed: ' + err.message;
@@ -563,7 +591,7 @@ else {
   r1.on('resume', e => {
     front = true; unpress();
     const from = e?.from || 'back';
-    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, areas.length - 1) : 0);
+    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, scenes.length + areas.length - 1) : 0);
     r1.haWatch();
   });
   // a hold shows Penguin Frog and pauses this page before any "up" arrives

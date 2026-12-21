@@ -14,16 +14,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The lights and switches of the house, by Home Assistant area, for the "Rooms" pages.
+ * The lights, switches and scenes of the house, by Home Assistant area, for the "Rooms" pages.
  *
  * While a Rooms page is in front, one WebSocket connection stays open
  * (https://developers.home-assistant.io/docs/api/websocket/). Home Assistant renders [AREAS] and
- * sends the result again each time a light or switch changes, so the page needs no polling.
+ * sends the result again each time a light, switch or scene changes, so the page needs no polling.
  * The address and the token are the ones [Assist] keeps; neither is ever handed to a page or logged.
  *
  * A page can only turn on or off what the last list held: the lights and switches that have an
  * area, are not hidden and are not a device's settings (entity category "config" or "diagnostic",
- * such as a voice satellite's mute switch). Nothing else in Home Assistant can be reached from a page.
+ * such as a voice satellite's mute switch), and run the scenes it held under the same rules, with or
+ * without an area. Nothing else in Home Assistant can be reached from a page.
  */
 object HomeAssistant {
     private const val TAG = "R1House"
@@ -36,15 +37,17 @@ object HomeAssistant {
     /**
      * One small answer holds every room:
      * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims, modes, kelvin, min_kelvin,
-     *   max_kelvin, hue, members }] }], no_area: [entity ids] }
-     * modes are the light's supported colour modes; members are the lights a light group is made of.
+     *   max_kelvin, hue, members }] }], no_area: [entity ids], scenes: [{ id, name, state }] }
+     * An area's entities include its scenes, whose light values are empty. modes are the light's
+     * supported colour modes; members are the lights a light group is made of. no_area lists the lights
+     * and switches with no area; scenes holds the scenes with no area, by name.
      */
     private val AREAS = """
 {%- set out = namespace(areas=[]) -%}
 {%- for a in areas() -%}
   {%- set ids = area_entities(a) -%}
   {%- set room = namespace(entities=[]) -%}
-  {%- for s in (states.light | list + states.switch | list) | sort(attribute='name') if s.entity_id in ids and not is_hidden_entity(s.entity_id) -%}
+  {%- for s in (states.light | list + states.switch | list + states.scene | list) | sort(attribute='name') if s.entity_id in ids and not is_hidden_entity(s.entity_id) -%}
     {%- set room.entities = room.entities + [{'id': s.entity_id, 'name': s.name, 'state': s.state,
         'brightness': s.attributes.get('brightness'),
         'dims': s.attributes.get('supported_color_modes', ['onoff']) != ['onoff'],
@@ -53,7 +56,7 @@ object HomeAssistant {
         'min_kelvin': s.attributes.get('min_color_temp_kelvin'),
         'max_kelvin': s.attributes.get('max_color_temp_kelvin'),
         'hue': (s.attributes.get('hs_color') or [none])[0],
-        'members': s.attributes.get('entity_id', [])}] -%}
+        'members': s.attributes.get('entity_id', []) if s.domain != 'scene' else []}] -%}
   {%- endfor -%}
   {%- if room.entities -%}
     {%- set out.areas = out.areas + [{'id': a, 'name': area_name(a), 'entities': room.entities}] -%}
@@ -63,13 +66,18 @@ object HomeAssistant {
 {%- for s in (states.light | list + states.switch | list) if area_id(s.entity_id) is none and not is_hidden_entity(s.entity_id) -%}
   {%- set loose.ids = loose.ids + [s.entity_id] -%}
 {%- endfor -%}
-{{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids} | to_json }}"""
+{%- set free = namespace(scenes=[]) -%}
+{%- for s in states.scene | sort(attribute='name') if area_id(s.entity_id) is none and not is_hidden_entity(s.entity_id) -%}
+  {%- set free.scenes = free.scenes + [{'id': s.entity_id, 'name': s.name, 'state': s.state}] -%}
+{%- endfor -%}
+{{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids, 'scenes': free.scenes} | to_json }}"""
 
     @Volatile private var watch: Watch? = null
 
     /**
-     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea } now and after every
-     * change (noArea: how many lights and switches have no area, so no page), or { error } when the
+     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea, scenes: [...] } now and
+     * after every change (noArea: how many lights and switches have no area, so no page; scenes: the
+     * scenes with no area), or { error } when the
      * house cannot be read; after an error the connection is closed.
      */
     fun watch(ctx: Context, emit: (JSONObject) -> Unit) {
@@ -84,13 +92,15 @@ object HomeAssistant {
     fun unwatch() { watch?.end(); watch = null }
 
     /**
-     * [action] is turn_on or turn_off. [asked] is JSON; for a light being turned on it may hold
+     * [action] is turn_on or turn_off for a light or switch, and turn_on only for a scene, which takes
+     * no data. [asked] is JSON; for a light being turned on it may hold
      * brightness_pct (1 to 100), color_temp_kelvin (1000 to 12000) and hs_color ([hue 0 to 360,
      * saturation 0 to 100]). Anything else in it is dropped. [done] gets { ok } or { error }.
      */
     fun set(entity: String, action: String, asked: String, done: (JSONObject) -> Unit) {
         val domain = entity.substringBefore('.')
-        if (entity !in listed || domain !in setOf("light", "switch") || action !in ACTIONS) { done(error("Not one of the house's lights or switches")); return }
+        val allowed = if (domain == "scene") action == "turn_on" else domain in setOf("light", "switch") && action in ACTIONS
+        if (entity !in listed || !allowed) { done(error("Not one of the house's lights, switches or scenes")); return }
         val data = JSONObject()
         if (domain == "light" && action == "turn_on") runCatching { JSONObject(asked) }.getOrNull()?.let { a ->
             a.optInt("brightness_pct").takeIf { it in 1..100 }?.let { data.put("brightness_pct", it) }
@@ -157,19 +167,22 @@ object HomeAssistant {
             val house = runCatching { result as? JSONObject ?: JSONObject(result.toString()) }.getOrNull()
                 ?: run { fail("Home Assistant gave an answer I don't understand"); return }
             val ids = HashSet<String>()
+            // the entities of es that are not settings, each one added to ids
+            fun kept(es: JSONArray?) = JSONArray().also { out ->
+                for (e in 0 until (es?.length() ?: 0)) es?.optJSONObject(e)?.let { if (it.optString("id") !in settings) { out.put(it); ids.add(it.optString("id")) } }
+            }
             val areas = JSONArray()
             val all = house.optJSONArray("areas") ?: JSONArray()
             for (a in 0 until all.length()) {
                 val area = all.optJSONObject(a) ?: continue
-                val kept = JSONArray()
-                val es = area.optJSONArray("entities") ?: JSONArray()
-                for (e in 0 until es.length()) es.optJSONObject(e)?.let { if (it.optString("id") !in settings) { kept.put(it); ids.add(it.optString("id")) } }
-                if (kept.length() > 0) areas.put(area.put("entities", kept))
+                val es = kept(area.optJSONArray("entities"))
+                if (es.length() > 0) areas.put(area.put("entities", es))
             }
+            val scenes = kept(house.optJSONArray("scenes"))
             val loose = house.optJSONArray("no_area") ?: JSONArray()
             val noArea = (0 until loose.length()).count { loose.optString(it) !in settings }
             listed.retainAll(ids); listed.addAll(ids)
-            emit(JSONObject().put("areas", areas).put("noArea", noArea))
+            emit(JSONObject().put("areas", areas).put("noArea", noArea).put("scenes", scenes))
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {

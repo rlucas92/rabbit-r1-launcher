@@ -50,15 +50,17 @@
     assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
     assistForget() { N && N.assistForget(); },
     captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
-    // Rooms (Home Assistant areas): the lights and switches that have an area. The launcher only switches
-    // what haAreas() listed, and keeps the address and the token.
+    // Rooms (Home Assistant areas): the lights, switches and scenes that have an area, and the scenes that
+    // have none. The launcher only switches or runs what the last list held, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
     //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
-    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea } | { error }
+    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea,
+    //         scenes: [{ id, name, state }] (the scenes with no area) } | { error }
+    //     a scene's state is when it last ran, or 'unknown'
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
-    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>
+    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>; a scene takes turn_on only
     //     data, for a light being turned on: { brightness_pct: 1-100, color_temp_kelvin, hs_color: [hue, saturation] }
-    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', { areas: JSON.parse(JSON.stringify(fakeHouse)) })); },
+    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', JSON.parse(JSON.stringify({ areas: fakeHouse, scenes: fakeScenes })))); },
     haUnwatch() { N && N.haUnwatch(); },
     haSet(entity, action, data = {}) {
       if (!N) return Promise.resolve(fakeSet(entity, action, data));
@@ -174,6 +176,7 @@
   // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
   const fakeHouse = [
     { id: 'living_room', name: 'Living room', entities: [
+      { id: 'scene.default', name: 'Default', state: 'unknown' },
       { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
         kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
@@ -186,10 +189,12 @@
         kelvin: 4000, min_kelvin: 2700, max_kelvin: 6500 },
       { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
+  const fakeScenes = [{ id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' }];
   function fakeSet(entity, action, data) {
-    const e = fakeHouse.flatMap(a => a.entities).find(e => e.id === entity);
-    if (!e) return { error: "Not one of the house's lights or switches" };
-    e.state = action === 'turn_on' ? 'on' : 'off';
+    const e = [...fakeHouse.flatMap(a => a.entities), ...fakeScenes].find(e => e.id === entity);
+    const scene = entity.startsWith('scene.');
+    if (!e || (scene && action !== 'turn_on')) return { error: "Not one of the house's lights, switches or scenes" };
+    e.state = scene ? new Date().toISOString() : action === 'turn_on' ? 'on' : 'off';
     if (data.brightness_pct) e.brightness = data.brightness_pct * 2.55;
     if (data.color_temp_kelvin) e.kelvin = data.color_temp_kelvin;
     if (data.hs_color) e.hue = data.hs_color[0];
