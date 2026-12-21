@@ -4,9 +4,11 @@
 //
 // Events:   r1.on('wheel',  e => e.dir)          // 'up' | 'down'
 //           r1.on('button', e => e.type)         // 'down' | 'up' | 'press' | 'longpress' | 'cancel' (Camera: the press was the start of a double press)
+//                                                // a double press of the side button is 'back', a triple press sleeps
 //           r1.on('motion', e => e.kind, e.x...) // after r1.motion(true); kind 'accel' | 'gyro'
-//           r1.on('back',   () => ...)           // back gesture on the home screen
-// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.speak(text, 'en-US'),
+//           r1.on('back',   e => ...)            // back key, back swipe or double press, where the page takes it;
+//                                                // on the home deck a page sets e.handled = true when it used it
+// Actions:  r1.home(), r1.open(id), r1.vibrate(ms), r1.beep(), r1.speak(text, 'en-US'),
 //           r1.motion(true|false), r1.apps(), r1.info()
 // Camera/microphone: the standard navigator.mediaDevices.getUserMedia(...)
 (function () {
@@ -48,15 +50,17 @@
     assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
     assistForget() { N && N.assistForget(); },
     captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
-    // Rooms (Home Assistant areas): the lights and switches that have an area. The launcher only switches
-    // what haAreas() listed, and keeps the address and the token.
+    // Rooms (Home Assistant areas): the lights, switches and scenes that have an area, and the scenes that
+    // have none. The launcher only switches or runs what the last list held, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
     //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
-    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea } | { error }
+    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea,
+    //         scenes: [{ id, name, state }] (the scenes with no area) } | { error }
+    //     a scene's state is when it last ran, or 'unknown'
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
-    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>
+    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>; a scene takes turn_on only
     //     data, for a light being turned on: { brightness_pct: 1-100, color_temp_kelvin, hs_color: [hue, saturation] }
-    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', { areas: JSON.parse(JSON.stringify(fakeHouse)) })); },
+    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', JSON.parse(JSON.stringify({ areas: fakeHouse, scenes: fakeScenes })))); },
     haUnwatch() { N && N.haUnwatch(); },
     haSet(entity, action, data = {}) {
       if (!N) return Promise.resolve(fakeSet(entity, action, data));
@@ -95,6 +99,7 @@
     speaking() { return N ? N.speaking() : false; },
     openDev() { N && N.openDev(); },
     vibrate(ms = 30) { N && N.vibrate(ms); },
+    beep() { N && N.beep && N.beep(); },
     speak(text, lang = 'en-US') {
       if (N) N.speak(String(text), lang);
       else if (window.speechSynthesis) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang }));
@@ -171,6 +176,7 @@
   // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
   const fakeHouse = [
     { id: 'living_room', name: 'Living room', entities: [
+      { id: 'scene.default', name: 'Default', state: 'unknown' },
       { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
         kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
@@ -178,11 +184,17 @@
     { id: 'pond', name: 'Pond', entities: [
       { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
       { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },
+    { id: 'kitchen', name: 'Kitchen', entities: [
+      { id: 'light.kitchen', name: 'Kitchen light', state: 'on', brightness: 255, dims: true, modes: ['color_temp'],
+        kelvin: 4000, min_kelvin: 2700, max_kelvin: 6500 },
+      { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
+  const fakeScenes = [{ id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' }];
   function fakeSet(entity, action, data) {
-    const e = fakeHouse.flatMap(a => a.entities).find(e => e.id === entity);
-    if (!e) return { error: "Not one of the house's lights or switches" };
-    e.state = action === 'turn_on' ? 'on' : 'off';
+    const e = [...fakeHouse.flatMap(a => a.entities), ...fakeScenes].find(e => e.id === entity);
+    const scene = entity.startsWith('scene.');
+    if (!e || (scene && action !== 'turn_on')) return { error: "Not one of the house's lights, switches or scenes" };
+    e.state = scene ? new Date().toISOString() : action === 'turn_on' ? 'on' : 'off';
     if (data.brightness_pct) e.brightness = data.brightness_pct * 2.55;
     if (data.color_temp_kelvin) e.kelvin = data.color_temp_kelvin;
     if (data.hs_color) e.hue = data.hs_color[0];
@@ -204,12 +216,13 @@
     for (const fn of handlers[type] || []) { try { fn(detail); } catch (e) { console.error(e); } }
   };
   // In the Mac browser (dev mode) simulate the controls from the keyboard:
-  // arrow up/down = wheel, space = button.
+  // arrow up/down = wheel, space = button, Escape = back.
   if (!N) {
     addEventListener('keydown', e => {
       if (e.key === 'ArrowUp') __r1emit('wheel', { dir: 'up' });
       else if (e.key === 'ArrowDown') __r1emit('wheel', { dir: 'down' });
       else if (e.key === ' ' && !e.repeat) { __r1emit('button', { type: 'down' }); }
+      else if (e.key === 'Escape') __r1emit('back', {});
     });
     addEventListener('keyup', e => {
       if (e.key === ' ') { __r1emit('button', { type: 'up' }); __r1emit('button', { type: 'press' }); }

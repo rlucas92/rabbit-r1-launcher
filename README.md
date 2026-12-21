@@ -75,11 +75,11 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
   spoken on the R1. A press in another app opens it. See [Penguin Frog](#penguin-frog-home-assistant).
 - **Home deck** (this fork): the home screen is a deck of pages that the wheel flips: the clock, Penguin Frog,
-  then **Rooms**, one page per Home Assistant area with a tile for each light and switch and one for all the
-  room's lights. On a page the wheel walks the tiles (or the notifications) and, past the end, flips on; past
-  the last page it opens the app menu. A press switches the selected tile. Hold the button and turn the wheel
-  to change the selected light's brightness, warmth or colour. Hold the button alone to talk to Penguin Frog
-  from any page. See [The home deck and Rooms](#the-home-deck-and-rooms).
+  then **Rooms**, a list of the house's rooms (Home Assistant areas). A press opens a room: a row for each
+  scene, to run it, and each light and switch, to turn it on or off. A light's brightness, warmth and colour each open on a screen of
+  their own, where the wheel changes the value. A double press goes back a level. Past a page's end the
+  wheel flips on; past the last page it opens the app menu. Hold the button to talk to Penguin Frog from any
+  page. See [The home deck and Rooms](#the-home-deck-and-rooms).
 - **Compass**: pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
   from walking: the GPS course, or the line between two GPS fixes far enough apart for their error (about
@@ -92,7 +92,8 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   | ![](docs/screens/bussola-walk.png) | ![](docs/screens/bussola.png) | ![](docs/screens/bussola-coords.png) |
 - **Native bottom menu** (swipe up from the bottom edge) and a **custom power menu**
   (power off / restart / sleep).
-- **Back gesture**: swipe from the left edge.
+- **Back**: swipe from the left edge (on the home deck: a swipe to the right from anywhere), or press the side
+  button twice.
 - **Settings**, in groups with the path on top (back goes up one level): Screen and sound (brightness,
   volume), Network (Wi-Fi, Update over Wi-Fi), Location, weather, Accounts (Gmail, Gemini),
   **Storage** (free space, what takes it, empty the cache, delete photos older than 1–12 months after a
@@ -141,8 +142,9 @@ different random one (position, colour, size) for every photo.
 | R1 hardware | Android event | In the launcher |
 |---|---|---|
 | Scroll wheel | `KEYCODE_DPAD_UP` / `DOWN` | `r1.on('wheel', e => e.dir)`; moves the selection; in the Camera it changes film |
-| Side button, single press | remapped to `F12` (see `button-remap.sh`) | app action (the Camera shoots; in menus and Settings it chooses, right away); elsewhere it opens the Camera after a 300 ms wait for a double press |
-| Side button, double press | | sleep (screen off) |
+| Side button, single press | remapped to `F12` (see `button-remap.sh`) | app action, sent after a 300 ms wait for a second press: in menus and Settings it chooses, on the home deck it belongs to the page in front, elsewhere it opens Penguin Frog. Only the Camera acts right away, so the shutter does not lag |
+| Side button, double press | | back: up one level, as the back swipe does |
+| Side button, triple press | | sleep (screen off). The screen also sleeps by itself after Android's screen timeout |
 | Side button, hold | | our power menu (a very long hold falls back to Android's own) |
 | Rotating camera | two camera devices | the Camera's flip button (bottom right) switches between them |
 | Touch screen 480×640 | | normal web events |
@@ -277,48 +279,73 @@ the button, the microphone and the speaker.
 
 | On the home screen | What it does |
 |---|---|
-| Turn the wheel | Walks what is on the page (notifications, his words, tiles). Past the end: the next page. Past the last page: the app menu |
-| Press | The selected notification opens; the selected tile turns on or off. On the clock with nothing selected: Penguin Frog |
-| Hold | Talk to Penguin Frog. He listens from the first moment. After his answer the page you were on comes back |
-| Hold and turn | Changes the selected light: brightness 10% a click, or its warmth or colour (see below). Start turning soon after pressing: the hold becomes a change, not a command |
-| Double press | Sleep, as everywhere |
+| Turn the wheel | Acts on what is outlined. In a list it moves the outline; on an open setting it changes the value. Past the end of a deck page: the next page. Past the last page: the app menu |
+| Press | Does what the outlined thing says: a notification opens, a room opens, a light or switch turns on or off, a `›` opens a light's settings, an open setting closes. On the clock with nothing selected: Penguin Frog |
+| Double press | Back: up one level. From the top of a page: the clock |
+| Triple press | Sleep, as everywhere |
+| Hold | Talk to Penguin Frog. The microphone starts when the hold is recognised (0.35 s): a tick, a short tone, and he comes to the front. After his answer the page you were on comes back |
 
-**Rooms** shows what Home Assistant has: each
-[area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light or switch is a page.
+No action needs the wheel and the button together.
+
+**Rooms** shows what Home Assistant has, in four levels:
+
+| Level | Shows | The wheel | A press |
+|---|---|---|---|
+| House | A row for each [scene](https://www.home-assistant.io/integrations/scene/) with no area, then a row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light, switch or scene, and how many are on | Moves the outline. Past the first or last row it flips the deck | Runs the scene, or opens the room |
+| Room | A row for each scene, then each light and switch. A light's row has two parts: on/off, and `›` | Moves the outline over each part. The list loops | Runs the scene, turns it on or off, or opens the light's settings |
+| Light settings | Power, then what the light offers: Brightness, Warmth, Colour | Moves the outline. The list loops | Power turns the light on or off. Another row opens that setting |
+| Open setting | One value on the whole screen, and a scale that shows where it is | Changes the value, and the light follows | Closes it |
+
+The line above the title names the levels above. Tap a name to jump to it. A swipe to the right goes back,
+as a double press does. On the home deck it can start anywhere on the screen; in other apps it starts at
+the left edge, so their own sideways gestures keep working. After more than two minutes away, Rooms starts again at the House page.
+
 Hidden entities are left out, and so are a device's settings (entity category "config" or "diagnostic", such
 as a voice satellite's mute switch). To keep something else off the page, hide the entity in Home Assistant.
 Lights that Home Assistant combines into a [light group](https://www.home-assistant.io/integrations/group/)
-show as the group's one tile. A room with two or more lights starts with an **All lights** tile: a press
-turns them all off if any is on, and on otherwise; hold and turn changes the ones that are on.
+show as the group's one row. A room with two or more lights has an **All lights** row after its scenes: on/off turns
+them all off if any is on, and on otherwise; its settings change the lights that are on.
 
-When a room has a light that can be dimmed or coloured, the page has a switch at the top right that says what
-turning the wheel does. It starts at "wheel: move": the wheel walks the tiles and pages. Tap it (or walk up to it
-and press) to go through what the room's lights offer: "wheel: bright" (10% a click), "wheel: warmth" (colour
-temperature, a tenth of the light's range a click, up is cooler) and "wheel: colour" (hue, 15° a click, full
-saturation). A turn then changes the selected light and does not leave the page; tap through to "wheel: move" to
-walk on. Flipping into Rooms always starts at "move". Tiles that the current choice cannot change show no bar.
-Hold and turn changes the same thing, or the brightness when the switch says "move".
+On an open setting one click of the wheel is 10% of brightness (down to 0, which turns the light off), a
+tenth of the light's range of whites for warmth (up is cooler), or 15° of hue at full saturation for colour.
+Brightness and warmth stop at their ends; colour goes round. Opening a setting changes nothing: the light
+changes when the wheel turns.
 
-While a room is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
+A row shows what you asked for at once and keeps it until Home Assistant reports the same, or three seconds
+pass. A scene's row says "done" for three seconds after a press. If Home Assistant refuses or does not
+answer, the row says "no answer".
+
+While Rooms is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
 as it happens; it closes when you flip away or the screen goes off.
 
-A page can only turn on or off the lights and switches in that list, and give a light a brightness, a colour
-temperature or a hue and saturation; the launcher checks each value's range. The address and the token stay in the
+A page can only turn on or off the lights and switches in that list, give a light a brightness, a colour
+temperature or a hue and saturation, and run the scenes in that list; the launcher checks each value's range. The address and the token stay in the
 native part of the launcher, as for Penguin Frog.
 
 To change the deck, edit `DECK` in `app/src/main/assets/home/index.html` (folder names from `apps/`) and
 rebuild. A page of the deck is an ordinary mini-app that calls `r1.deck('next' | 'prev')` when the wheel passes
-its ends, and has `"deck": true` in its manifest so the app menu opens it in the deck. To restyle Rooms, edit
-`apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms` and go back to the home screen.
+its ends, and has `"deck": true` in its manifest so the app menu opens it in the deck. The deck sends `back`
+to the page in front first: a page that used it sets `handled` on the event, and otherwise the clock comes
+back. To restyle Rooms, edit `apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms` and go
+back to the home screen. Why Rooms works this way, and how other kinds of device and scenes are meant to fit,
+is in [docs/rooms-design.md](docs/rooms-design.md). The rules to keep when adding a page or a feature for this
+device are in [docs/designing-for-the-r1.md](docs/designing-for-the-r1.md).
 
 `tools/deck-check.sh` turns the real wheel device over USB and checks which page comes to the front; it never
-presses. `node tools/r1-eval.mjs '<expression>'` runs JavaScript in the launcher's page on the R1, to look at
-what a page holds.
+presses. `tools/button-check.sh` presses the real side button over USB, away from Rooms, and checks that two
+presses go back and three sleep. `node tools/r1-eval.mjs '<expression>'` runs JavaScript in the launcher's
+page on the R1, to look at what a page holds. Opening `apps/rooms/index.html#check` runs the page's own
+checks and never connects to the house.
 
-Limits: Rooms has lights and switches only (no scenes, covers, fans or media players). Every press on the
-home deck starts the microphone for a moment, because a press may be the start of a hold. A lamp may report
-a slightly different white or hue than the one asked for. Brightness, warmth and colour were tried on one
-lamp and brightness on a light group, with Home Assistant 2026.12.
+Limits: Rooms has lights, switches and scenes only (no scripts, covers, fans or media players). Every scene
+is its own row: many scenes make a long list. A press is sent 0.3
+seconds after the button is let go, because it may be the first of two. Penguin Frog can miss what is said
+in the first third of a second of a hold: wait for the tone. A lamp may report a slightly different white or
+hue than the one asked for.
+
+Tried on an R1 on 2026-12-20: both check scripts, the page's own checks, and every level of Rooms by wheel,
+press, double press and back swipe with the commands recorded instead of sent, a scene's row among them.
+Not tried yet: a spoken command after the tone, a real light followed through a change, and a real scene run.
 
 The WebView that CipherOS 7.0 ships (133) stopped the launcher once, right after an install, with
 "Detected dangling raw_ptr" on its network thread while one page load was cut short by another. Ten tries
@@ -385,7 +412,7 @@ native sizes (multiples of 8 px for Press Start 2P) so it stays crisp.
 |---|---|
 | Events | `r1.on(type, fn)` / `r1.off(type, fn)`; types: `wheel` `{dir}`, `button` `{type: down \| up \| press \| longpress \| cancel}`, `motion`, `back`, `notification`, `notification-removed`, `gmail-status` |
 | Navigation | `r1.home()`, `r1.open(appId)`, `r1.apps()`, `r1.openDev()` |
-| Device | `r1.info()`, `r1.battery()`, `r1.online()`, `r1.vibrate(ms)`, `r1.motion(on)` |
+| Device | `r1.info()`, `r1.battery()`, `r1.online()`, `r1.vibrate(ms)`, `r1.beep()`, `r1.motion(on)` |
 | Volume | `r1.volume(stream)`, `r1.setVolume(stream, level)` |
 | Speech | `r1.speak(text, lang)` |
 | Notifications | `r1.notifications()`, `r1.notificationAccess()`, `r1.dismissNotification(key)`, `r1.dismissAllNotifications()`, `r1.appName(pkg)`, `r1.appColor(pkg)` |
@@ -395,11 +422,11 @@ native sizes (multiples of 8 px for Press Start 2P) so it stays crisp.
 | Settings | `r1.openWifiSettings()`, `r1.openSettings()`, `r1.buttonServiceActive()`, `r1.openAccessibilitySettings()`, `r1.freeSpace()`, `r1.storageInfo()`, `r1.clearCache()` → Promise, `r1.wifiUpdateStatus()` |
 | Page controls | `r1.captureButton(on)` (side button to the page), `r1.captureBack(on)` (back / edge swipe to the page, e.g. to close a menu), `r1.captureHold(on)` (a held button to the page: `down` and `up`, no power menu) |
 | Home Assistant | `r1.assistStatus()`, `r1.assistStart()`, `r1.assistStop()`, `r1.assistCancel()` with `assist` events; `r1.haWatch()` / `r1.haUnwatch()` with `ha-areas` events `{areas, noArea}` or `{error}`; `r1.haSet(entityId, 'turn_on' \| 'turn_off', {brightness_pct, color_temp_kelvin, hs_color})` → Promise |
-| Home deck | `r1.inDeck`, `r1.deck('next' \| 'prev')`, `r1.deckPages(count, index)`, `r1.showApps()`; the deck sends `resume` `{from}` and `pause` to its pages |
+| Home deck | `r1.inDeck`, `r1.deck('next' \| 'prev')`, `r1.deckPages(count, index)`, `r1.showApps()`; the deck sends `resume` `{from}` and `pause` to its pages, and `back` (set `handled` on the event if the page used it) and the button's `down` and `up` to the page in front |
 | Camera / mic | standard `navigator.mediaDevices.getUserMedia()` |
 
 See `app/src/main/assets/r1.js` for exact signatures. In a desktop browser `r1` is simulated from
-the keyboard (↑/↓ = wheel, space = button).
+the keyboard (↑/↓ = wheel, space = button, Esc = back).
 
 Demo data for screenshots:
 
@@ -414,7 +441,7 @@ app/src/main/java/…/MainActivity.kt   WebView, bridge, menu, power menu, back 
 app/src/main/java/…/SideButton.kt      press / double / hold logic
 app/src/main/java/…/ButtonService.kt   accessibility service (side button everywhere, power actions)
 app/src/main/java/…/Assist.kt          Penguin Frog: one voice command through Home Assistant's Assist pipeline
-app/src/main/java/…/HomeAssistant.kt   Rooms: lights and switches by area, over Home Assistant's WebSocket API
+app/src/main/java/…/HomeAssistant.kt   Rooms: lights, switches and scenes by area, over Home Assistant's WebSocket API
 app/src/main/java/…/NotifService.kt    notification listener (+ demo mode)
 app/src/main/java/…/GmailWatcher.kt    Gmail over IMAP
 app/src/main/java/…/PhotoServer.kt     Wi-Fi photo page (http + https with a local CA)
