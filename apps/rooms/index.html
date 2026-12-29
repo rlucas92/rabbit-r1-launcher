@@ -91,6 +91,7 @@ const TICK_MS = 8;            // vibration for a step of the wheel
 const TAP_MS = 15;            // for a press: once for on, twice for off
 const BUMP_MS = 40;           // the firmer one: the end of a range, or a list going round
 const DEVICES = '+devices';   // the Devices page's id among the rooms: no Home Assistant area id has a "+"
+const SCENES = '+scenes';     // the Scenes page's id, the same way
 
 /** The word for a hue in degrees. The bands are as people name colours, so they are not equal: yellow is narrow, green is wide. */
 const hueWord = h => ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'][[15, 45, 75, 165, 200, 260, 290, 345].findIndex(end => h < end)] ?? 'red';
@@ -98,7 +99,7 @@ const COLOUR_MODES = ['hs', 'rgb', 'xy', 'rgbw', 'rgbww'];                      
 const WARM = [255, 147, 41], COOL = [201, 226, 255];                                    // the warmest and coolest white, drawn on the warmth scale
 
 // ── the house as Home Assistant reported it, and what this page asked of it since
-let latest = null, problem = '', noArea = 0, areas = [], scenes = [], reported = {};
+let latest = null, problem = '', noArea = 0, areas = [], reported = {};
 const pending = {};           // entity id -> { want: { state, brightness, kelvin, hue }, until }: shown over the report until it agrees
 const noAnswer = new Set();   // entity ids whose last command was refused or not carried out: their row says "no answer"
 const doneUntil = {};         // scene id -> when its row stops saying "done"
@@ -135,12 +136,12 @@ function together(lights, what = 'bright') {
 }
 
 const room = id => areas.find(a => a.id === id);
-/** A room's rows, as shown: its scenes, then All lights when there are two or more lights, then each light and switch. */
+/** A room's rows, as shown: All lights when there are two or more lights, then each light and switch (or scene, on Scenes). */
 function things(a, what) {
   if (!a) return [];
   const es = a.entities.map(shown).filter(e => KINDS[e.kind]);
   const lights = es.filter(e => e.kind === 'light');
-  return [...es.filter(e => e.kind === 'scene'), ...(lights.length > 1 ? [together(lights, what)] : []), ...es.filter(e => e.kind !== 'scene')];
+  return [...(lights.length > 1 ? [together(lights, what)] : []), ...es];
 }
 const thing = (roomId, id) => things(room(roomId), path[3]).find(x => x.id === id);
 const onCount = a => a.entities.map(shown).filter(e => e.state === 'on').length;
@@ -287,7 +288,6 @@ function apply() {
   // after an error the last rooms stay, under the note, so the rows are still there when the house answers again
   if (!r.error) {
     noArea = r.noArea || 0;
-    scenes = r.scenes || [];
     areas = JSON.parse(JSON.stringify(r.areas || []));    // a copy: the same answer goes to every page of the deck
     for (const a of areas) {                              // lights combined into a light group show as the group only
       const combined = new Set(a.entities.flatMap(e => e.members || []));
@@ -297,6 +297,8 @@ function apply() {
     const own = areas.flatMap(a => a.entities.filter(e => e.of_device));
     areas = areas.map(a => ({ ...a, entities: a.entities.filter(e => !e.of_device) })).filter(a => a.entities.length);
     if (own.length) areas.push({ id: DEVICES, name: 'Devices', entities: own });
+    // every scene is under Scenes, the first row of the House page, and in no room
+    if (r.scenes?.length) areas.unshift({ id: SCENES, name: 'Scenes', entities: r.scenes });
     reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
     Object.keys(pending).forEach(settle);
     // a room, light or setting that has gone: up to the level that is still there
@@ -324,7 +326,7 @@ function levelName(i) {
 /** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted. */
 function levelKey() {
   const x = thingNow();
-  if (path.length === 1) return here() + ' ' + scenes.map(s => s.id) + ' ' + areas.map(a => a.id);
+  if (path.length === 1) return here() + ' ' + areas.map(a => a.id);
   if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + KINDS[x.kind].settings(x).length);
   if (path.length === 3) return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
   return here();
@@ -333,7 +335,7 @@ function levelKey() {
 function openLevel(id) { selOf[here()] = sel; path.push(id); build(); r1.vibrate(TAP_MS); }
 function up() { selOf[here()] = sel; path.pop(); build(); r1.vibrate(10); }
 function jump(level) { selOf[here()] = sel; path.length = level + 1; build(); r1.vibrate(10); }
-/** The House page, with the outline on stop at: its scenes come first, then its rooms. */
+/** The House page, with the outline on stop at: Scenes, the rooms, then Devices. */
 function house(at) { path = ['house']; selOf.house = at; build(); }
 
 function moveTo(i) {
@@ -391,10 +393,10 @@ function build() {
   $('list').textContent = '';
   const a = room(path[1]), x0 = thingNow();
   if (path.length === 1) {
-    scenes.forEach(s => thingRow(shown(s), () => shown(scenes.find(t => t.id === s.id)), x => x.name));
     areas.forEach(a => {
       const b = part('main', () => openLevel(a.id), true);
-      addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, n ? n + ' on' : 'off', { live: n > 0 }); });
+      // a scene is never on: the Scenes row says how many there are
+      addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, a.id === SCENES ? String(r.entities.length) : n ? n + ' on' : 'off', { live: n > 0 }); });
     });
   }
   else if (path.length === 2) things(a).forEach(x => thingRow(x, () => thing(a.id, x.id), x => short(x.name, a.name)));
@@ -458,8 +460,8 @@ function noteText() {
   if (checkResult) return checkResult;
   if (!latest) return 'Looking for the house';
   if (problem) return problem;
-  if (!areas.length && !scenes.length) return 'No rooms yet. A room is a Home Assistant area with a light or a switch in it. '
-    + (noArea ? `${noArea} of yours ${noArea > 1 ? 'have' : 'has'} no area yet.` : 'Home Assistant has no lights or switches yet.');
+  if (!areas.length) return 'Nothing to show yet. In Home Assistant, add the label expose-to-r1 to a room, and to the lights and switches in it. A scene needs only its own label.'
+    + (noArea ? ` ${noArea} labelled ${noArea > 1 ? 'things are' : 'thing is'} in a room without the label.` : '');
   return '';
 }
 
@@ -474,7 +476,7 @@ function paint() {
   $('open').hidden = !!note || !open;
   $('title').textContent = levelName(path.length - 1);
   const a = room(path[1]);
-  $('count').textContent = note || path.length > 2 ? '' : `${path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : onCount(a)} on`;
+  $('count').textContent = note || path.length > 2 || path[1] === SCENES ? '' : `${path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : onCount(a)} on`;
   rows.forEach(p => p());
   if (open && !note) paintOpen();
 }
@@ -563,10 +565,12 @@ function check() {
       { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
       { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
       { id: 'switch.c', name: 'Fan', state: 'off' },
-      { id: 'scene.d', name: 'Evening', state: 'unknown' },
-      { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] }] };
+      { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] }],
+      scenes: [{ id: 'scene.d', name: 'Evening', state: 'unknown' }] };
     apply();
-    ok(areas.length === 2 && areas[1].id === DEVICES && areas[1].entities[0].id === 'switch.e' && stops.length === 2,
+    ok(areas.length === 3 && areas[0].id === SCENES && stops[0].el.textContent.includes('Scenes'), 'Scenes is the first row of the House page');
+    ok(stops[0].el.querySelector('.word').textContent === '1', 'the Scenes row says how many scenes there are');
+    ok(areas[2].id === DEVICES && areas[2].entities[0].id === 'switch.e' && stops.length === 3,
       "a device's own switch is under Devices, the last row of the House page");
     ok(!room('den').entities.some(e => e.id === 'switch.e'), "and not in its room");
     openLevel('den');
@@ -577,15 +581,20 @@ function check() {
     const after = [...$('list').querySelectorAll('button')];
     ok(after.length === before.length && after.every((b, i) => b === before[i]), 'a press and a report change the rows in place');
     ok(stops[lamp].el.classList.contains('on') && stops[lamp].el.textContent.includes('100%'), 'the row shows what was asked');
-    const evening = stops.findIndex(s => s.el.textContent.includes('Evening'));
-    ok(evening === 0, "a room's scenes are its first rows");
-    stops[evening].run();
-    ok(sent.length === 2 && sent[1][0] === 'scene.d' && sent[1][1] === 'turn_on', 'a press runs the scene');
-    latest.areas[0].entities[3].state = new Date().toISOString(); apply();     // the house reports when it ran
-    ok(stops[evening].el.textContent.includes('done') && !stops[evening].el.hasAttribute('aria-pressed'), 'the scene says done');
-    ok([...$('list').querySelectorAll('button')].every((b, i) => b === before[i]), 'a scene and its report change the rows in place');
     stops[lamp + 1].run(); stops[1].run();            // the lamp's settings, then Brightness
-    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 2, 'opening a setting sends nothing');
+    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 1, 'opening a setting sends nothing');
+
+    house(0); stops[0].run();                         // Scenes
+    const evening = stops.findIndex(s => s.el.textContent.includes('Evening')), scenesBefore = [...$('list').querySelectorAll('button')];
+    stops[evening].run();
+    ok(sent.length === 2 && sent[1][0] === 'scene.d' && sent[1][1] === 'turn_on', 'a press inside Scenes runs the scene');
+    latest.scenes[0].state = new Date().toISOString(); apply();     // the house reports when it ran
+    ok(stops[evening].el.textContent.includes('done') && !stops[evening].el.hasAttribute('aria-pressed'), 'the scene says done');
+    ok([...$('list').querySelectorAll('button')].every((b, i) => b === scenesBefore[i]), 'a scene and its report change the rows in place');
+
+    latest = { areas: [], scenes: [], noArea: 2 }; apply();
+    ok(path.join('/') === 'house' && noteText().startsWith('Nothing to show yet') && noteText().includes('2 labelled things'),
+      'an empty house shows the hint');
     checkResult = 'checks pass';
   } catch (err) {
     checkResult = 'check failed: ' + err.message;
@@ -601,7 +610,7 @@ else {
   r1.on('resume', e => {
     front = true; unpress();
     const from = e?.from || 'back';
-    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, scenes.length + areas.length - 1) : 0);
+    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, areas.length - 1) : 0);
     r1.haWatch();
   });
   // a hold shows Penguin Frog and pauses this page before any "up" arrives

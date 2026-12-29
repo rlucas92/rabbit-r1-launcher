@@ -50,13 +50,15 @@
     assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
     assistForget() { N && N.assistForget(); },
     captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
-    // Rooms (Home Assistant areas): the lights, switches and scenes that have an area, and the scenes that
-    // have none. The launcher only switches or runs what the last list held, and keeps the address and the token.
+    // Rooms (Home Assistant areas): only what has the label expose_to_r1. The labelled lights and switches of
+    // the labelled areas, and every labelled scene, with or without an area. The launcher only switches or runs
+    // what the last list held, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
     //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
     //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group),
-    //         of_device (a switch that is one part of a device: Rooms lists it under Devices) }] }], noArea,
-    //         scenes: [{ id, name, state }] (the scenes with no area) } | { error }
+    //         of_device (a switch that is one part of a device: Rooms lists it under Devices) }] }],
+    //         noArea (how many labelled lights and switches are in an area without the label, or in none),
+    //         scenes: [{ id, name, state }] (every labelled scene, by name) } | { error }
     //     a scene's state is when it last ran, or 'unknown'
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
     //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>; a scene takes turn_on only
@@ -177,7 +179,6 @@
   // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
   const fakeHouse = [
     { id: 'living_room', name: 'Living room', entities: [
-      { id: 'scene.default', name: 'Default', state: 'unknown' },
       { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
         kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
@@ -191,7 +192,7 @@
         kelvin: 4000, min_kelvin: 2700, max_kelvin: 6500 },
       { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
-  const fakeScenes = [{ id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' }];
+  const fakeScenes = [{ id: 'scene.default', name: 'Default', state: 'unknown' }, { id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' }];
   function fakeSet(entity, action, data) {
     const e = [...fakeHouse.flatMap(a => a.entities), ...fakeScenes].find(e => e.id === entity);
     const scene = entity.startsWith('scene.');
