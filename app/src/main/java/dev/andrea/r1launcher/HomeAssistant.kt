@@ -25,6 +25,12 @@ import java.util.concurrent.atomic.AtomicInteger
  * area, are not hidden and are not a device's settings (entity category "config" or "diagnostic",
  * such as a voice satellite's mute switch), and run the scenes it held under the same rules, with or
  * without an area. Nothing else in Home Assistant can be reached from a page.
+ *
+ * A switch that is one named part of a device (a voice satellite's "Timer ringing", a picture frame's
+ * "Pause slideshow") is marked of_device, and the page lists it under Devices and not in its room. The
+ * entity registry tells them apart: such a switch has a device and an original_name, while a switch that
+ * is the device itself (a smart plug) has no original_name. Each socket of a power strip has a name of
+ * its own, so it counts as a part too. Lights are never marked.
  */
 object HomeAssistant {
     private const val TAG = "R1House"
@@ -37,8 +43,9 @@ object HomeAssistant {
     /**
      * One small answer holds every room:
      * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims, modes, kelvin, min_kelvin,
-     *   max_kelvin, hue, members }] }], no_area: [entity ids], scenes: [{ id, name, state }] }
-     * An area's entities include its scenes, whose light values are empty. modes are the light's
+     *   max_kelvin, hue, members, of_device }] }], no_area: [entity ids], scenes: [{ id, name, state }] }
+     * An area's entities include its scenes, whose light values are empty. of_device is added in
+     * [Watch.onAreas], to a device's own switches only. modes are the light's
      * supported colour modes; members are the lights a light group is made of. no_area lists the lights
      * and switches with no area; scenes holds the scenes with no area, by name.
      */
@@ -122,6 +129,7 @@ object HomeAssistant {
         private val nextId = AtomicInteger(LIST_ID + 1)
         private val waiting = ConcurrentHashMap<Int, (JSONObject) -> Unit>()
         private val settings = HashSet<String>()         // entities with a category: a device's settings and readings
+        private val ofDevice = HashSet<String>()         // switches that are one named part of a device, not the device itself
 
         fun end() { over = true; runCatching { ws?.close(1000, null) } }
 
@@ -151,7 +159,12 @@ object HomeAssistant {
                         REGISTRY_ID -> {
                             if (refused != null) { fail(refused); return }
                             m.optJSONArray("result")?.let { es ->
-                                for (i in 0 until es.length()) es.optJSONObject(i)?.let { if (!it.isNull("entity_category")) settings.add(it.optString("entity_id")) }
+                                for (i in 0 until es.length()) {
+                                    val e = es.optJSONObject(i) ?: continue
+                                    val id = e.optString("entity_id")
+                                    if (!e.isNull("entity_category")) settings.add(id)
+                                    else if (id.startsWith("switch.") && !e.isNull("device_id") && !e.isNull("original_name")) ofDevice.add(id)
+                                }
                             }
                             webSocket.send(JSONObject().put("id", LIST_ID).put("type", "render_template").put("template", AREAS).toString())
                         }
@@ -162,14 +175,17 @@ object HomeAssistant {
             }
         }
 
-        /** Home Assistant hands the rendered text over as it is, or already read as an object. Settings are left out here. */
+        /** Home Assistant hands the rendered text over as it is, or already read as an object. Settings are left out here, and a device's own switches are marked. */
         private fun onAreas(result: Any?) {
             val house = runCatching { result as? JSONObject ?: JSONObject(result.toString()) }.getOrNull()
                 ?: run { fail("Home Assistant gave an answer I don't understand"); return }
             val ids = HashSet<String>()
             // the entities of es that are not settings, each one added to ids
             fun kept(es: JSONArray?) = JSONArray().also { out ->
-                for (e in 0 until (es?.length() ?: 0)) es?.optJSONObject(e)?.let { if (it.optString("id") !in settings) { out.put(it); ids.add(it.optString("id")) } }
+                for (e in 0 until (es?.length() ?: 0)) es?.optJSONObject(e)?.let {
+                    val id = it.optString("id")
+                    if (id !in settings) { out.put(if (id in ofDevice) it.put("of_device", true) else it); ids.add(id) }
+                }
             }
             val areas = JSONArray()
             val all = house.optJSONArray("areas") ?: JSONArray()

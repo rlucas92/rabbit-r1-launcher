@@ -54,7 +54,8 @@
     // have none. The launcher only switches or runs what the last list held, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
     //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
-    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea,
+    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group),
+    //         of_device (a switch that is one part of a device: Rooms lists it under Devices) }] }], noArea,
     //         scenes: [{ id, name, state }] (the scenes with no area) } | { error }
     //     a scene's state is when it last ran, or 'unknown'
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
@@ -180,7 +181,8 @@
       { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
         kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
-      { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false } ] },
+      { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false },
+      { id: 'switch.hub_timer_ringing', name: 'Penguin Frog Hub Timer ringing', state: 'off', brightness: null, dims: false, of_device: true } ] },
     { id: 'pond', name: 'Pond', entities: [
       { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
       { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },

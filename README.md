@@ -291,7 +291,7 @@ No action needs the wheel and the button together.
 
 | Level | Shows | The wheel | A press |
 |---|---|---|---|
-| House | A row for each [scene](https://www.home-assistant.io/integrations/scene/) with no area, then a row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light, switch or scene, and how many are on | Moves the outline. Past the first or last row it flips the deck | Runs the scene, or opens the room |
+| House | A row for each [scene](https://www.home-assistant.io/integrations/scene/) with no area, then a row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light, switch or scene, and how many are on. **Devices** is the last row, when there is something for it | Moves the outline. Past the first or last row it flips the deck | Runs the scene, or opens the room or Devices |
 | Room | A row for each scene, then each light and switch. A light's row has two parts: on/off, and `›` | Moves the outline over each part. The list loops | Runs the scene, turns it on or off, or opens the light's settings |
 | Light settings | Power, then what the light offers: Brightness, Warmth, Colour | Moves the outline. The list loops | Power turns the light on or off. Another row opens that setting |
 | Open setting | One value on the whole screen, and a scale that shows where it is | Changes the value, and the light follows | Closes it |
@@ -302,6 +302,10 @@ the left edge, so their own sideways gestures keep working. After more than two 
 
 Hidden entities are left out, and so are a device's settings (entity category "config" or "diagnostic", such
 as a voice satellite's mute switch). To keep something else off the page, hide the entity in Home Assistant.
+A switch that is one named part of a device, such as a voice satellite's "Timer ringing" or a picture
+frame's "Pause slideshow", is a row under **Devices** and not in its room. A switch that is the device
+itself, such as a smart plug, stays in its room. Each socket of a power strip has a name of its own in Home
+Assistant, so it goes under Devices too. Lights always stay in their room.
 Lights that Home Assistant combines into a [light group](https://www.home-assistant.io/integrations/group/)
 show as the group's one row. A room with two or more lights has an **All lights** row after its scenes: on/off turns
 them all off if any is on, and on otherwise; its settings change the lights that are on.
@@ -345,7 +349,10 @@ hue than the one asked for.
 
 Tried on an R1 on 2026-12-20: both check scripts, the page's own checks, and every level of Rooms by wheel,
 press, double press and back swipe with the commands recorded instead of sent, a scene's row among them.
-Not tried yet: a spoken command after the tone, a real light followed through a change, and a real scene run.
+Devices was tried the same day against a real hub: the House page listed it last, with a picture frame's
+"Pause slideshow" and a voice satellite's "Timer ringing", and neither was in its room any more.
+Not tried yet: a spoken command after the tone, a real light followed through a change, a real scene run,
+and a press on a row under Devices.
 
 The WebView that CipherOS 7.0 ships (133) stopped the launcher once, right after an install, with
 "Detected dangling raw_ptr" on its network thread while one page load was cut short by another. Ten tries

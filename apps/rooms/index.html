@@ -90,6 +90,7 @@ const REST_MS = 120000;       // back in front after this long away: start again
 const TICK_MS = 8;            // vibration for a step of the wheel
 const TAP_MS = 15;            // for a press: once for on, twice for off
 const BUMP_MS = 40;           // the firmer one: the end of a range, or a list going round
+const DEVICES = '+devices';   // the Devices page's id among the rooms: no Home Assistant area id has a "+"
 
 /** The word for a hue in degrees. The bands are as people name colours, so they are not equal: yellow is narrow, green is wide. */
 const hueWord = h => ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'][[15, 45, 75, 165, 200, 260, 290, 345].findIndex(end => h < end)] ?? 'red';
@@ -292,6 +293,10 @@ function apply() {
       const combined = new Set(a.entities.flatMap(e => e.members || []));
       a.entities = a.entities.filter(e => !combined.has(e.id));
     }
+    // a device's own switches (a satellite's "Timer ringing") leave their room for Devices, the last row of the House page
+    const own = areas.flatMap(a => a.entities.filter(e => e.of_device));
+    areas = areas.map(a => ({ ...a, entities: a.entities.filter(e => !e.of_device) })).filter(a => a.entities.length);
+    if (own.length) areas.push({ id: DEVICES, name: 'Devices', entities: own });
     reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
     Object.keys(pending).forEach(settle);
     // a room, light or setting that has gone: up to the level that is still there
@@ -558,8 +563,13 @@ function check() {
       { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
       { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
       { id: 'switch.c', name: 'Fan', state: 'off' },
-      { id: 'scene.d', name: 'Evening', state: 'unknown' }] }] };
-    apply(); openLevel('den');
+      { id: 'scene.d', name: 'Evening', state: 'unknown' },
+      { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] }] };
+    apply();
+    ok(areas.length === 2 && areas[1].id === DEVICES && areas[1].entities[0].id === 'switch.e' && stops.length === 2,
+      "a device's own switch is under Devices, the last row of the House page");
+    ok(!room('den').entities.some(e => e.id === 'switch.e'), "and not in its room");
+    openLevel('den');
     const before = [...$('list').querySelectorAll('button')], lamp = stops.findIndex(s => s.el.textContent.includes('lamp'));
     moveTo(lamp); stops[lamp].run();
     ok(sent.length === 1 && sent[0][0] === 'light.a' && sent[0][1] === 'turn_on', 'a press turns the lamp on');

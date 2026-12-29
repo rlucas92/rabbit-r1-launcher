@@ -187,6 +187,10 @@ runs it).
 - **Scenes**: built. A room's scenes are its first rows, by name, above All lights. Scenes with no area are
   rows on the House page, above the rooms. A press runs the scene and the row says "done". Folding many
   scenes into one `Scenes ›` row is not built.
+- **Devices**: built. A switch that is one named part of a device (a voice satellite's "Timer ringing", a
+  picture frame's "Pause slideshow") is a row on the Devices page, the last row of the House page, and not in
+  its room. Home Assistant's entity registry tells them apart: the device's main entity has no name of its
+  own. One flat list, each row with the device's name in front. A level for each device is not built.
 - **Order of rooms**: by name today. Later from Home Assistant's floors, or the most used first.
 - **Other Home Assistant functions** go on the House page as rows: everything off, a running timer, what is
   playing.
