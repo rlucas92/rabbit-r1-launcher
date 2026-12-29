@@ -8,7 +8,12 @@
 <style>
   /* The look of this page: change the colours here. Sizes are screen pixels (480 x 640, about 278 per inch,
      so a touch target needs at least 76 px both ways). */
-  :root { --accent: #ff5a00; --lit: #ffd23c; --bad: #ff4d4d; }
+  :root { --accent: #ff5a00; --bad: #ff4d4d; --orange: #ff8a1f; --pink: #ff4fa8; --teal: #19e0c8; }
+  /* each kind has its colour, --k: the title, the icons and what is on take it. A plain switch is a device */
+  .k-house  { --k: #fff;          --kd: var(--dim); }
+  .k-light  { --k: var(--orange); --kd: #c26100; }
+  .k-scene  { --k: var(--pink);   --kd: #cf4590; }
+  .k-device { --k: var(--teal);   --kd: #109282; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   [hidden] { display: none !important; }
   button { margin: 0; font-family: var(--text); -webkit-tap-highlight-color: transparent; }
@@ -22,32 +27,48 @@
   .sep { flex: none; padding: 40px 8px 8px; font-size: 28px; line-height: 28px; color: var(--dim); }
   #titlebar { position: absolute; top: 76px; left: 30px; right: 30px; height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   /* the pixel font only at multiples of 8 px, so every font pixel is a whole screen pixel */
-  h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-height: 1.5; color: var(--accent); font-weight: normal;
+  h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-height: 1.5; color: var(--k); font-weight: normal;
     text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #count { flex: none; font-size: 28px; line-height: 1; color: var(--dim); }
 
   /* top padding: room for the outline of the first row */
   #list { position: absolute; top: 116px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 6px 30px 30px; }
   .row { display: flex; gap: 10px; margin-bottom: 10px; }
-  /* one stop of the wheel. off: an outline; on: filled; unavailable: dashed */
-  .part { height: 88px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 18px; text-align: left;
+  /* a room's name above its lights: not a stop of the wheel */
+  .head { height: 34px; margin: 2px 0 8px; display: flex; align-items: flex-end; font-size: 28px; line-height: 1; color: var(--dim); }
+  /* one stop of the wheel. off: an outline; on: filled with the kind's colour; unavailable: dashed */
+  .part { flex: 1; height: 88px; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 0 16px; text-align: left;
     border: 2px solid var(--dim); border-radius: 10px; background: #000; color: #fff;
     transition: background-color 120ms, border-color 120ms, color 120ms; }
-  .part.main { flex: 1; }
-  .part.more { flex: none; width: 88px; justify-content: center; padding: 0; font-size: 48px; }
+  .px { width: 48px; height: 48px; }
+  .part .px { color: var(--k); }
   .name { flex: 1; min-width: 0; font-size: 32px; line-height: 1; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .name small:empty { display: none; }
+  /* a light's value: a stop of its own, inside its tile, while the light is on. idle: only a word, and a tap on it is a tap on the tile */
+  .val { flex: none; min-width: 92px; height: 60px; display: flex; align-items: center; justify-content: center; padding: 0 10px;
+    font-size: 32px; line-height: 1; background: #000; color: var(--k); border-radius: 6px; }
+  .val.idle { min-width: 0; padding: 0; background: none; font-size: 28px; color: var(--dim); }
   .says { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 28px; line-height: 1; }
   .word { color: var(--dim); }
   .live .word { color: #fff; }
   .go { flex: none; font-size: 48px; line-height: 1; }
   .err { color: var(--bad); }
   .err:empty { display: none; }
-  .part.on { background: var(--lit); border-color: var(--lit); color: #000; }
-  .part.on .word, .part.on .err { color: #000; }
-  .part.away { border-style: dashed; color: var(--dim); }
+  .part.on { background: var(--k); border-color: var(--k); color: #000; }
+  .part.on .word, .part.on .err, .part.on .px, .part.on .val.idle, .part.on small { color: #000; }
+  .part.away { border-style: dashed; border-color: var(--dim); color: var(--dim); }
+  .part.away .px { color: var(--dim); }
   .sel { outline: 4px solid #fff; outline-offset: 2px; }
-  .part.pressed, .part:active, #done.pressed, #done:active { outline: 6px solid var(--accent); outline-offset: 0; }
+  .part.pressed, .part:active, .val.pressed, #done.pressed, #done:active { outline: 6px solid var(--accent); outline-offset: 0; }
+
+  /* the House page: three tall tiles, so nothing scrolls */
+  .part.big { height: 150px; gap: 20px; padding: 0 22px; }
+  .part.big .px { width: 72px; height: 72px; }
+  .part.big .name { display: flex; flex-direction: column; gap: 14px; font-family: var(--title); font-size: 24px; line-height: 1.5; text-transform: uppercase; }
+  .part.big .name small { font-family: var(--text); font-size: 32px; line-height: 1; text-transform: none; color: var(--dim); }
+  .part.big.on .name small { color: #000; }
+  .house .row { margin-bottom: 14px; }
 
   /* an open setting, on the whole screen */
   #open { position: absolute; top: 116px; left: 30px; right: 30px; bottom: 30px; display: flex; flex-direction: column; }
@@ -58,8 +79,8 @@
   .step { flex: none; width: 88px; height: 88px; padding: 0; border: 2px solid #fff; border-radius: 10px; background: #000; color: #fff; font-family: var(--title); font-size: 32px; }
   .step.end { border-style: dashed; border-color: var(--dim); color: var(--dim); }
   #steps { flex: 1; height: 64px; display: flex; gap: 2px; }
-  .seg { flex: 1; border: 2px solid var(--dim); }
-  .seg.lit { background: var(--lit); border-color: var(--lit); }
+  .seg { flex: 1; border: 2px solid var(--kd); }
+  .seg.lit { background: var(--k); border-color: var(--k); }
   .seg.at { outline: 3px solid #fff; outline-offset: 2px; }
   #done { margin-top: auto; height: 88px; border: 2px solid var(--dim); border-radius: 10px; background: #000; color: var(--dim); font-size: 28px; }
 
@@ -90,11 +111,18 @@ const REST_MS = 120000;       // back in front after this long away: start again
 const TICK_MS = 8;            // vibration for a step of the wheel
 const TAP_MS = 15;            // for a press: once for on, twice for off
 const BUMP_MS = 40;           // the firmer one: the end of a range, or a list going round
-const DEVICES = '+devices';   // the Devices page's id among the rooms: no Home Assistant area id has a "+"
-const SCENES = '+scenes';     // the Scenes page's id, the same way
+const LIGHTS = '+lights';     // the sections of the House page, as ids among the areas: no Home Assistant area id has a "+"
+const SCENES = '+scenes';
+const DEVICES = '+devices';
+// what a press on a light's tile does. 'toggle': turns it on or off, and while it is on its value ("60%") is a
+// stop of its own that opens its settings. 'open': opens its settings with the outline on Power, and the value is only a word.
+let LIGHT_PRESS = 'toggle';
 
 /** The word for a hue in degrees. The bands are as people name colours, so they are not equal: yellow is narrow, green is wide. */
 const hueWord = h => ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'][[15, 45, 75, 165, 200, 260, 290, 345].findIndex(end => h < end)] ?? 'red';
+const UI_ICONS = 'https://appassets.androidplatform.net/assets/ui/icons/';
+/** An icon's address for --px. The page's own are made absolute, because a relative url() in --px is read from ui.css. */
+const icon = name => `url("${name.startsWith('lightbulb') ? new URL(`icons/${name}.svg`, document.baseURI) : UI_ICONS + name + '.svg'}")`;
 const COLOUR_MODES = ['hs', 'rgb', 'xy', 'rgbw', 'rgbww'];                              // Home Assistant's colour modes that take a hue
 const WARM = [255, 147, 41], COOL = [201, 226, 255];                                    // the warmest and coolest white, drawn on the warmth scale
 
@@ -109,8 +137,8 @@ let checkResult = '';
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 /** brightness in percent; a light that is on with no brightness (on/off only) counts as 100 */
 const percent = e => e.state !== 'on' ? 0 : e.brightness == null ? 100 : Math.max(1, Math.round(e.brightness / 2.55));
-/** "Living room Lamp" on the Living room page is just "Lamp" */
-const short = (name, area) => name.toLowerCase().startsWith(area.toLowerCase() + ' ') ? name.slice(area.length + 1) : name;
+/** "Living room Lamp" under the Living room heading is just "Lamp". All lights has no room. */
+const short = (name, area) => area && name.toLowerCase().startsWith(area.toLowerCase() + ' ') ? name.slice(area.length + 1) : name;
 /** can this light change that: 'bright', 'warmth' or 'colour'? */
 const can = (e, what) => what === 'bright' ? !!e.dims : what === 'warmth' ? (e.modes || []).includes('color_temp')
   : (e.modes || []).some(m => COLOUR_MODES.includes(m));
@@ -136,7 +164,8 @@ function together(lights, what = 'bright') {
 }
 
 const room = id => areas.find(a => a.id === id);
-/** A room's rows, as shown: All lights when there are two or more lights, then each light and switch (or scene, on Scenes). */
+const SECTION_KIND = { [LIGHTS]: 'light', [SCENES]: 'scene', [DEVICES]: 'switch' };       // a section takes the colour and icon of this kind
+/** A section's rows, as shown: All lights when there are two or more lights, then each light and switch (or scene), in room order. */
 function things(a, what) {
   if (!a) return [];
   const es = a.entities.map(shown).filter(e => KINDS[e.kind]);
@@ -168,11 +197,12 @@ const SETTINGS = {
     index: x => x.state === 'on' && x.kelvin == null && x.hue != null ? Math.round(x.hue / HUE_STEP) % (360 / HUE_STEP) : -1,
     end: () => 0 },
 };
+// icon: [off, on]; colour: the k- class of its rows
 const KINDS = {
-  light: { says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
+  light: { icon: ['lightbulb', 'lightbulb-solid'], colour: 'light', says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
     settings: x => ['bright', 'warmth', 'colour'].filter(w => can(x, w)).map(w => SETTINGS[w]) },
-  switch: { says: onWord, press: toggle, settings: () => [] },
-  scene: { says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : 'scene', press: runScene, settings: () => [] },
+  switch: { icon: ['bolt', 'bolt'], colour: 'device', says: onWord, press: toggle, settings: () => [] },
+  scene: { icon: ['sparkle', 'sparkle'], colour: 'scene', says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : 'scene', press: runScene, settings: () => [] },
 };
 const lo = x => x.min_kelvin || 2000, hi = x => x.max_kelvin || 6500;
 
@@ -293,12 +323,13 @@ function apply() {
       const combined = new Set(a.entities.flatMap(e => e.members || []));
       a.entities = a.entities.filter(e => !combined.has(e.id));
     }
-    // a device's own switches (a satellite's "Timer ringing") leave their room for Devices, the last row of the House page
-    const own = areas.flatMap(a => a.entities.filter(e => e.of_device));
-    areas = areas.map(a => ({ ...a, entities: a.entities.filter(e => !e.of_device) })).filter(a => a.entities.length);
-    if (own.length) areas.push({ id: DEVICES, name: 'Devices', entities: own });
-    // every scene is under Scenes, the first row of the House page, and in no room
-    if (r.scenes?.length) areas.unshift({ id: SCENES, name: 'Scenes', entities: r.scenes });
+    // the House page by kind: every room's lights and plain switches, each with its room's name; every scene; and
+    // the devices' own switches (a satellite's "Timer ringing"). A section with nothing in it is left out.
+    areas = [
+      { id: LIGHTS, name: 'Lights', entities: areas.flatMap(a => a.entities.filter(e => !e.of_device).map(e => ({ ...e, room: a.name }))) },
+      { id: SCENES, name: 'Scenes', entities: r.scenes || [] },
+      { id: DEVICES, name: 'Devices', entities: areas.flatMap(a => a.entities.filter(e => e.of_device)) },
+    ].filter(a => a.entities.length);
     reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
     Object.keys(pending).forEach(settle);
     // a room, light or setting that has gone: up to the level that is still there
@@ -318,24 +349,26 @@ const here = () => path.join('/');
 const thingNow = () => thing(path[1], path[2]);
 
 function levelName(i) {
-  if (i === 0) return 'Rooms';
+  if (i === 0) return 'House';
   if (i === 1) return room(path[1])?.name || '';
-  if (i === 2) { const x = thingNow(); return x ? short(x.name, room(path[1]).name) : ''; }
+  if (i === 2) { const x = thingNow(); return x ? short(x.name, x.room) : ''; }
   return SETTINGS[path[3]].name;
 }
-/** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted. */
+/** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted.
+ * Never what is on: a report must not rebuild the rows, or the outline could land on another tile. */
 function levelKey() {
   const x = thingNow();
   if (path.length === 1) return here() + ' ' + areas.map(a => a.id);
-  if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + KINDS[x.kind].settings(x).length);
+  if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + x.room + KINDS[x.kind].settings(x).length);
   if (path.length === 3) return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
   return here();
 }
 
-function openLevel(id) { selOf[here()] = sel; path.push(id); build(); r1.vibrate(TAP_MS); }
+/** Opens the level of id; at, when given, is the stop to outline there. */
+function openLevel(id, at) { selOf[here()] = sel; path.push(id); if (at != null) selOf[here()] = at; build(); r1.vibrate(TAP_MS); }
 function up() { selOf[here()] = sel; path.pop(); build(); r1.vibrate(10); }
 function jump(level) { selOf[here()] = sel; path.length = level + 1; build(); r1.vibrate(10); }
-/** The House page, with the outline on stop at: Scenes, the rooms, then Devices. */
+/** The House page, with the outline on stop at: Lights, Scenes, then Devices. */
 function house(at) { path = ['house']; selOf.house = at; build(); }
 
 function moveTo(i) {
@@ -345,27 +378,52 @@ function moveTo(i) {
   stops[sel]?.el.scrollIntoView({ block: 'nearest' });
 }
 
-/** A part of a row: one stop of the wheel. A tap on it is a press on it. go: it opens something, so it ends in ›. */
-function part(cls, run, go) {
+/** Makes el a stop of the wheel. active() says whether the wheel stops on it now; only a light's value is ever not. */
+function stop(el, run, active = () => true) {
+  const i = stops.push({ el, run, active }) - 1;
+  // blur: in the desktop browser a focused button would take the space bar too. A tap on a value that is not
+  // a stop is a tap on its tile, the stop before it
+  el.onclick = e => { e.stopPropagation(); el.closest('button').blur(); const at = active() ? i : i - 1; moveTo(at); stops[at].run(); };
+}
+/** A tile: one stop of the wheel, with the kind's colour and icon. A tap on it is a press on it. go: it opens something, so it ends in ›. */
+function part(cls, run, { go = false, px = false } = {}) {
   const b = document.createElement('button');
   b.className = 'part ' + cls;
-  if (cls === 'more') b.textContent = '›';
-  else b.innerHTML = '<span class="name"></span><span class="says"><span class="word"></span><span class="err" role="status"></span></span>' + (go ? '<span class="go" aria-hidden="true">›</span>' : '');
-  const i = stops.push({ el: b, run }) - 1;
-  // blur: in the desktop browser a focused button would take the space bar too
-  b.onclick = () => { b.blur(); moveTo(i); run(); };
+  b.innerHTML = (px ? '<i class="px" aria-hidden="true"></i>' : '') + '<span class="name"><span class="label"></span><small></small></span>'
+    + '<span class="says"><span class="word"></span><span class="err" role="status"></span></span>' + (go ? '<span class="go" aria-hidden="true">›</span>' : '');
+  stop(b, run);
   return b;
 }
-/** A row for a light, switch or scene: a press on it does what its kind says, and › opens its settings. now() gives it as shown now. */
+/** The next stop that is active now, going dir (1 or -1) from i, or -1 when there is none. */
+function nextStop(i, dir) {
+  for (i += dir; i >= 0 && i < stops.length; i += dir) if (stops[i].active()) return i;
+  return -1;
+}
+/**
+ * A row for a light, switch or scene: a press on its tile does what its kind says. A light's tile also holds
+ * its value, which under 'toggle' is a stop while the light is on and opens its settings with the outline on
+ * Brightness. The value is there from the start, so the row never changes its parts. now() gives it as shown now.
+ */
 function thingRow(x, now, nameOf) {
-  const kind = KINDS[x.kind];
-  const main = part('main', () => kind.press(now()));
-  const more = kind.settings(x).length ? part('more', () => openLevel(x.id)) : null;
-  addRow([main, more].filter(Boolean), () => {
+  const kind = KINDS[x.kind], light = x.kind === 'light', opens = light && LIGHT_PRESS === 'open';
+  const main = part('main k-' + kind.colour, () => opens ? openLevel(x.id, 0) : kind.press(now()), { go: opens, px: true });
+  let val = null;
+  const valActive = () => { const y = now(); return LIGHT_PRESS === 'toggle' && y.state === 'on' && kind.settings(y).length > 0; };
+  if (light) {
+    val = Object.assign(document.createElement('span'), { className: 'val' });
+    main.querySelector('.says').before(val);
+    stop(val, () => openLevel(x.id, 1), valActive);
+  }
+  addRow([main], () => {
     const x = now(), name = nameOf(x);
-    fill(main, name, kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x) });
+    fill(main, name, light ? '' : kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x),
+      px: kind.icon[x.state === 'on' ? 1 : 0] });
     if (x.kind !== 'scene') main.setAttribute('aria-pressed', x.state === 'on');
-    more?.setAttribute('aria-label', name + ' settings');
+    if (val) {
+      val.textContent = kind.says(x);
+      val.classList.toggle('idle', !valActive());
+      val.setAttribute('aria-label', name + ' settings');
+    }
   });
 }
 function addRow(parts, paint) {
@@ -377,11 +435,13 @@ function addRow(parts, paint) {
   $('list').append(row);
   rows.push(paint);
 }
-/** Fills in a part: on fills it (for on/off things only), away dashes it, live shows the word in white. */
-function fill(b, name, word, { on = false, away = false, live = false, err = false } = {}) {
-  b.querySelector('.name').textContent = name;
+/** Fills in a tile: on fills it (for on/off things only), away dashes it, live shows the word in white. small: a line under the name; px: its icon. */
+function fill(b, name, word, { on = false, away = false, live = false, err = false, small = '', px = '' } = {}) {
+  b.querySelector('.label').textContent = name;
+  b.querySelector('small').textContent = small;
   b.querySelector('.word').textContent = word;
   b.querySelector('.err').textContent = err ? 'no answer' : '';
+  if (px) b.querySelector('.px')?.style.setProperty('--px', icon(px));
   b.classList.toggle('on', on);
   b.classList.toggle('away', away);
   b.classList.toggle('live', live);
@@ -392,19 +452,32 @@ function build() {
   stops = []; rows = [];
   $('list').textContent = '';
   const a = room(path[1]), x0 = thingNow();
+  document.body.className = 'k-' + (path.length === 1 ? 'house' : x0 ? KINDS[x0.kind].colour : KINDS[SECTION_KIND[a.id]].colour);
+  $('list').classList.toggle('house', path.length === 1);
   if (path.length === 1) {
     areas.forEach(a => {
-      const b = part('main', () => openLevel(a.id), true);
-      // a scene is never on: the Scenes row says how many there are
-      addRow([b], () => { const r = room(a.id), n = onCount(r); fill(b, r.name, a.id === SCENES ? String(r.entities.length) : n ? n + ' on' : 'off', { live: n > 0 }); });
+      const kind = KINDS[SECTION_KIND[a.id]];
+      const b = part('main big k-' + kind.colour, () => openLevel(a.id), { go: true, px: true });
+      // a scene is never on: the Scenes tile says how many there are
+      addRow([b], () => {
+        const r = room(a.id), n = onCount(r);
+        fill(b, r.name, '', { on: n > 0, small: a.id === SCENES ? String(r.entities.length) : n ? n + ' on' : 'off', px: kind.icon[n > 0 ? 1 : 0] });
+      });
     });
   }
-  else if (path.length === 2) things(a).forEach(x => thingRow(x, () => thing(a.id, x.id), x => short(x.name, a.name)));
+  else if (path.length === 2) {
+    // a room's name above its rows, when more than one room has rows
+    const xs = things(a), heads = new Set(xs.map(x => x.room).filter(Boolean)).size > 1;
+    xs.forEach((x, i) => {
+      if (heads && x.room && x.room !== xs[i - 1]?.room) $('list').append(Object.assign(document.createElement('div'), { className: 'head', textContent: x.room }));
+      thingRow(x, () => thing(a.id, x.id), x => short(x.name, x.room));
+    });
+  }
   else if (path.length === 3) {
     const kind = KINDS[x0.kind];
     [POWER, ...kind.settings(x0)].forEach(s => {
       const onoff = s.type === 'onoff';
-      const b = part('main', () => onoff ? kind.press(thingNow()) : openLevel(s.key), !onoff);
+      const b = part('main k-' + kind.colour, () => onoff ? kind.press(thingNow()) : openLevel(s.key), { go: !onoff });
       addRow([b], () => {
         const x = thingNow();
         fill(b, s.name, s.says(x), { on: onoff && x.state === 'on', away: x.state === 'unavailable', live: !onoff, err: failed(x) });
@@ -479,6 +552,8 @@ function paint() {
   $('count').textContent = note || path.length > 2 || path[1] === SCENES ? '' : `${path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : onCount(a)} on`;
   rows.forEach(p => p());
   if (open && !note) paintOpen();
+  // a value that stopped being a stop (its light went off) hands the outline to its tile, the stop before it
+  if (stops[sel] && !stops[sel].active()) moveTo(sel - 1);
 }
 function paintOpen() {
   const s = SETTINGS[path[3]], x = thingNow(), word = s.says(x), at = s.index(x), level = !s.colour(0);
@@ -511,12 +586,12 @@ r1.on('wheel', e => {
   const dir = e.dir === 'down' ? 1 : -1;
   if (noteText()) { if (path.length === 1) r1.deck(dir > 0 ? 'next' : 'prev'); return; }
   if (path.length === 4) return stepOpen(e.dir === 'up' ? 1 : -1);
-  const to = sel + dir;
-  if (to >= 0 && to < stops.length) { moveTo(to); return r1.vibrate(TICK_MS); }
+  const to = nextStop(sel, dir);
+  if (to >= 0) { moveTo(to); return r1.vibrate(TICK_MS); }
   // the House page is a page of the deck: past its ends the deck flips. Every list below it goes round.
   if (path.length === 1) return r1.deck(dir > 0 ? 'next' : 'prev');
   if (!stops.length) return;
-  moveTo((to + stops.length) % stops.length);
+  moveTo(nextStop(dir > 0 ? -1 : stops.length, dir));
   r1.vibrate(BUMP_MS);
 });
 const pressable = () => path.length === 4 ? $('done') : stops[sel]?.el;
@@ -561,44 +636,75 @@ function check() {
     ok(nextHue(350, null, 1) === 0 && nextHue(0, null, -1) === 345 && nextHue(33, 30, 1) === 45, 'colour goes round');
     ok(hueWord(60) === 'yellow' && hueWord(30) === 'orange' && hueWord(350) === 'red' && hueWord(240) === 'blue', 'a hue has the word people use for it');
 
-    latest = { areas: [{ id: 'den', name: 'Den', entities: [
-      { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
-      { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
-      { id: 'switch.c', name: 'Fan', state: 'off' },
-      { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] }],
-      scenes: [{ id: 'scene.d', name: 'Evening', state: 'unknown' }] };
-    apply();
-    ok(areas.length === 3 && areas[0].id === SCENES && stops[0].el.textContent.includes('Scenes'), 'Scenes is the first row of the House page');
-    ok(stops[0].el.querySelector('.word').textContent === '1', 'the Scenes row says how many scenes there are');
-    ok(areas[2].id === DEVICES && areas[2].entities[0].id === 'switch.e' && stops.length === 3,
-      "a device's own switch is under Devices, the last row of the House page");
-    ok(!room('den').entities.some(e => e.id === 'switch.e'), "and not in its room");
-    openLevel('den');
-    const before = [...$('list').querySelectorAll('button')], lamp = stops.findIndex(s => s.el.textContent.includes('lamp'));
-    moveTo(lamp); stops[lamp].run();
-    ok(sent.length === 1 && sent[0][0] === 'light.a' && sent[0][1] === 'turn_on', 'a press turns the lamp on');
-    apply();                                          // the house still reports it off
-    const after = [...$('list').querySelectorAll('button')];
-    ok(after.length === before.length && after.every((b, i) => b === before[i]), 'a press and a report change the rows in place');
-    ok(stops[lamp].el.classList.contains('on') && stops[lamp].el.textContent.includes('100%'), 'the row shows what was asked');
-    stops[lamp + 1].run(); stops[1].run();            // the lamp's settings, then Brightness
-    ok(path.join('/') === 'house/den/light.a/bright' && sent.length === 1, 'opening a setting sends nothing');
+    const house0 = () => ({ areas: [
+      { id: 'den', name: 'Den', entities: [
+        { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
+        { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
+        { id: 'switch.c', name: 'Fan', state: 'off' },
+        { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] },
+      { id: 'porch', name: 'Porch', entities: [{ id: 'light.p', name: 'Porch light', state: 'off', dims: true, modes: ['brightness'] }] }],
+      scenes: [{ id: 'scene.d', name: 'Evening', state: 'unknown' }] });
+    const wheel = dir => __r1emit('wheel', { dir }), buttons = () => [...$('list').querySelectorAll('button')];
+    latest = house0(); apply();
+    ok(areas.map(a => a.id).join() === [LIGHTS, SCENES, DEVICES].join() && stops.length === 3 && stops[0].el.textContent.includes('Lights'),
+      'Lights is the first row of the House page');
+    ok(stops[1].el.querySelector('small').textContent === '1', 'the Scenes row says how many scenes there are');
+    ok(room(DEVICES).entities[0].id === 'switch.e' && !room(LIGHTS).entities.some(e => e.id === 'switch.e'),
+      "a device's own switch is under Devices, the last row, and not in Lights");
 
-    house(0); stops[0].run();                         // Scenes
-    const evening = stops.findIndex(s => s.el.textContent.includes('Evening')), scenesBefore = [...$('list').querySelectorAll('button')];
-    stops[evening].run();
-    ok(sent.length === 2 && sent[1][0] === 'scene.d' && sent[1][1] === 'turn_on', 'a press inside Scenes runs the scene');
+    stops[0].run();                                   // Lights: All lights, Den: lamp, Shelf, Fan, Porch: light
+    const heads = [...$('list').querySelectorAll('.head')];
+    ok(heads.map(h => h.textContent).join() === 'Den,Porch' && !stops.some(s => s.el.classList.contains('head')), 'a room heading is not a stop');
+    const tile = name => stops.findIndex(s => s.el.classList.contains('part') && s.el.querySelector('.label').textContent === name);
+    const lamp = tile('lamp'), shelf = tile('Shelf'), porch = tile('light');
+    ok(lamp > 0 && shelf > 0 && porch > 0, 'a light is named without its room');
+    moveTo(lamp); wheel('down');
+    ok(sel === shelf, "the wheel passes an off light's value");
+    wheel('down');
+    ok(sel === shelf + 1 && stops[sel].el.classList.contains('val'), "and stops on an on light's");
+    stops[sel].run();
+    ok(path.join('/') === 'house/+lights/light.b' && sel === 1 && !sent.length, 'a press on the value opens settings with the outline on Brightness, and sends nothing');
+    stops[0].run(); up();                             // Power off, then back
+    ok(sent.length === 1 && sent[0][0] === 'light.b' && sent[0][1] === 'turn_off' && sel === shelf, "back from settings after Power off, the outline is on that light's tile");
+
+    const before = buttons();
+    moveTo(porch);
+    latest.areas[0].entities[0].state = 'on'; latest.areas[0].entities[0].brightness = 128; apply();
+    ok(sel === porch && buttons().every((b, i) => b === before[i]), 'a report that turns on a light above the outline leaves the outline on the same tile');
+    latest = house0(); apply();
+    stops[lamp + 1].el.click();                       // the off lamp's value
+    ok(sel === lamp && sent.length === 2 && sent[1][0] === 'light.a' && sent[1][1] === 'turn_on', 'a tap on a value that is not a stop presses its tile');
+    apply();                                          // the house still reports it off
+    ok(buttons().length === before.length && buttons().every((b, i) => b === before[i]), 'a press and a report change the rows in place');
+    ok(stops[lamp].el.classList.contains('on') && stops[lamp + 1].el.textContent === '100%', 'the row shows what was asked');
+    stops[lamp + 1].run(); stops[1].run();            // the lamp's value, then Brightness
+    ok(path.join('/') === 'house/+lights/light.a/bright' && sent.length === 2, 'opening a setting sends nothing');
+
+    house(1); stops[1].run();                         // Scenes
+    const scenesBefore = buttons();
+    stops[0].run();
+    ok(sent.length === 3 && sent[2][0] === 'scene.d' && sent[2][1] === 'turn_on', 'a press inside Scenes runs the scene');
     latest.scenes[0].state = new Date().toISOString(); apply();     // the house reports when it ran
-    ok(stops[evening].el.textContent.includes('done') && !stops[evening].el.hasAttribute('aria-pressed'), 'the scene says done');
-    ok([...$('list').querySelectorAll('button')].every((b, i) => b === scenesBefore[i]), 'a scene and its report change the rows in place');
+    ok(stops[0].el.textContent.includes('done') && !stops[0].el.hasAttribute('aria-pressed'), 'the scene says done');
+    ok(buttons().every((b, i) => b === scenesBefore[i]), 'a scene and its report change the rows in place');
 
     latest = { areas: [], scenes: [], noArea: 2 }; apply();
     ok(path.join('/') === 'house' && noteText().startsWith('Nothing to show yet') && noteText().includes('2 labelled things'),
       'an empty house shows the hint');
+
+    LIGHT_PRESS = 'open';
+    latest = house0(); apply(); house(0); stops[0].run();
+    const seen = new Set([sel]);
+    for (let i = 0; i < stops.length; i++) { wheel('down'); seen.add(sel); }
+    ok(seen.size === 5 && [...seen].every(i => stops[i].el.classList.contains('part')), "under 'open' the wheel stops once per light or switch");
+    const n = sent.length;
+    stops[tile('Shelf') + 1].el.click();              // a tap on the value is a press on the tile
+    ok(path.join('/') === 'house/+lights/light.b' && sel === 0 && sent.length === n, "under 'open' a press opens settings with the outline on Power");
     checkResult = 'checks pass';
   } catch (err) {
     checkResult = 'check failed: ' + err.message;
   }
+  LIGHT_PRESS = 'toggle';
   paint();
 }
 
