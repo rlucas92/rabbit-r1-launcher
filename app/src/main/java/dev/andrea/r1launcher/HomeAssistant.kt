@@ -1,6 +1,8 @@
 package dev.andrea.r1launcher
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -102,15 +104,22 @@ object HomeAssistant {
 {{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids, 'shortcuts': free.shortcuts} | to_json }}"""
 
     @Volatile private var watch: Watch? = null
+    private const val LINGER_MS = 500L          // from one deck page's "stop watching" to the next page's "watch" is a few milliseconds
+    private val timer = Handler(Looper.getMainLooper())
+    private var closing: Runnable? = null
 
     /**
-     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea, shortcuts: [...] } now and
+     * Starts the connection, or keeps the one that is still open. [emit] gets { areas: [...], noArea, shortcuts: [...] } now and
      * after every change (noArea: how many labelled lights and switches are in an area without the label,
      * or in none; shortcuts: every labelled scene, script and button), or { error } when the house cannot
      * be read; after an error the connection is closed.
      */
-    fun watch(ctx: Context, emit: (JSONObject) -> Unit) {
-        unwatch()
+    @Synchronized fun watch(ctx: Context, emit: (JSONObject) -> Unit) {
+        closing?.let { timer.removeCallbacks(it) }; closing = null
+        // still connected, because another page stopped watching a moment ago: this page gets the list that
+        // connection holds, at once, and a press on it need not wait for a new connection
+        watch?.takeIf { it.alive }?.let { w -> w.emit = emit; w.last?.let(emit); return }
+        watch?.end()
         val (url, token) = Assist.hub(ctx.applicationContext) ?: run { emit(error("Home Assistant is not set up")); return }
         val w = Watch(token, emit)
         watch = w
@@ -118,7 +127,12 @@ object HomeAssistant {
             .getOrElse { w.fail("The Home Assistant address is not valid"); return }
     }
 
-    fun unwatch() { watch?.end(); watch = null }
+    /** Closes the connection after [LINGER_MS], unless a page asks to watch before that: a flip between two pages of the deck keeps it. */
+    @Synchronized fun unwatch() {
+        val w = watch ?: return
+        closing?.let { timer.removeCallbacks(it) }
+        closing = Runnable { synchronized(this) { if (watch === w) { w.end(); watch = null } } }.also { timer.postDelayed(it, LINGER_MS) }
+    }
 
     /**
      * [action] is turn_on or turn_off for a light or switch, turn_on for a scene or script, and press for
@@ -145,8 +159,10 @@ object HomeAssistant {
 
     private fun error(message: String) = JSONObject().put("error", message)
 
-    private class Watch(val token: String, val emit: (JSONObject) -> Unit) : WebSocketListener() {
+    private class Watch(val token: String, @Volatile var emit: (JSONObject) -> Unit) : WebSocketListener() {
         @Volatile private var over = false
+        val alive get() = !over
+        @Volatile var last: JSONObject? = null           // the last list sent to the page, for a page that starts watching this connection
         @Volatile var ws: WebSocket? = null
         @Volatile var listed: Set<String> = emptySet()   // what this connection's last list held: the only things a page may set
         private val nextId = AtomicInteger(LIST_ID + 1)
@@ -221,7 +237,7 @@ object HomeAssistant {
             val loose = house.optJSONArray("no_area") ?: JSONArray()
             val noArea = (0 until loose.length()).count { loose.optString(it) !in settings }
             listed = ids
-            emit(JSONObject().put("areas", areas).put("noArea", noArea).put("shortcuts", shortcuts))
+            emit(JSONObject().put("areas", areas).put("noArea", noArea).put("shortcuts", shortcuts).also { last = it })
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
