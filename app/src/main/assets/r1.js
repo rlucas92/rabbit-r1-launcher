@@ -50,17 +50,22 @@
     assistCancel() { N ? N.assistCancel() : fakeAssist('cancel'); },
     assistForget() { N && N.assistForget(); },
     captureHold(on) { N && N.captureHold && N.captureHold(!!on); },
-    // Rooms (Home Assistant areas): the lights, switches and scenes that have an area, and the scenes that
-    // have none. The launcher only switches or runs what the last list held, and keeps the address and the token.
+    // House and Shortcuts (Home Assistant areas): only what has the label expose_to_r1. The labelled lights and
+    // switches of the labelled areas, and every scene, script and button that has the label itself, with or without
+    // an area. The launcher only switches, runs or presses what the last list held, and keeps the address and the token.
     //   r1.haWatch(); r1.on('ha-areas', e => ...)   now and after every change, until r1.haUnwatch():
     //     e = { areas: [{ id, name, entities: [{ id, name, state, brightness (0-255), dims, modes (the light's colour
-    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group) }] }], noArea,
-    //         scenes: [{ id, name, state }] (the scenes with no area) } | { error }
-    //     a scene's state is when it last ran, or 'unknown'
+    //         modes), kelvin, min_kelvin, max_kelvin, hue (0-360), members (of a light group), icon,
+    //         of_device (a switch that is one part of a device: House lists it under Devices) }] }],
+    //         noArea (how many labelled lights and switches are in an area without the label, or in none),
+    //         shortcuts: [{ id, name, state, icon }] (every labelled scene, script, button and input_button, by name) } | { error }
+    //     icon is the one set in Home Assistant ('mdi:floor-lamp'), or null
+    //     a scene's or button's state is when it last ran, or 'unknown'
     //     after an error the launcher has stopped watching: call r1.haWatch() again to retry
-    //   r1.haSet(entityId, 'turn_on' | 'turn_off', data) -> Promise<{ ok } | { error }>; a scene takes turn_on only
+    //   r1.haSet(entityId, 'turn_on' | 'turn_off' | 'press', data) -> Promise<{ ok } | { error }>; a scene or script
+    //     takes turn_on only, a button or input_button press only
     //     data, for a light being turned on: { brightness_pct: 1-100, color_temp_kelvin, hs_color: [hue, saturation] }
-    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', JSON.parse(JSON.stringify({ areas: fakeHouse, scenes: fakeScenes })))); },
+    haWatch() { N ? N.haWatch() : setTimeout(() => __r1emit('ha-areas', JSON.parse(JSON.stringify({ areas: fakeHouse, shortcuts: fakeShortcuts })))); },
     haUnwatch() { N && N.haUnwatch(); },
     haSet(entity, action, data = {}) {
       if (!N) return Promise.resolve(fakeSet(entity, action, data));
@@ -72,7 +77,7 @@
     },
     // The home deck shows mini-apps as pages, one after the other (DECK in assets/home/index.html).
     // Inside one: r1.deck('next' | 'prev') flips when the wheel passes the page's end, and
-    // r1.deckPages(count, index) says the page has pages of its own (Rooms: one per room).
+    // r1.deckPages(count, index) says the page has pages of its own (House and Shortcuts are one page each).
     // The deck sends 'resume' ({ from: 'prev' | 'next' | 'back' }) when the page comes to the front and
     // 'pause' when it leaves. Outside the deck these do nothing.
     inDeck: inDeck(),
@@ -173,14 +178,14 @@
     setVolume(stream, level, beep = true) { return N ? JSON.parse(N.setVolume(stream, level | 0, !!beep)) : { level, max: 15 }; },
   };
   function inDeck() { try { return parent !== window && !!parent.deck; } catch (e) { return false; } }
-  // In the Mac browser there is no hub: a sample house, so Rooms can be designed there.
+  // In the Mac browser there is no hub: a sample house, so House and Shortcuts can be designed there.
   const fakeHouse = [
     { id: 'living_room', name: 'Living room', entities: [
-      { id: 'scene.default', name: 'Default', state: 'unknown' },
       { id: 'light.lamp', name: 'Living room Lamp', state: 'on', brightness: 153, dims: true, modes: ['color_temp', 'hs'],
-        kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30 },
+        kelvin: 2700, min_kelvin: 2000, max_kelvin: 6500, hue: 30, icon: 'mdi:floor-lamp' },
       { id: 'light.ceiling', name: 'Ceiling', state: 'off', brightness: null, dims: false },
-      { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false } ] },
+      { id: 'switch.fan', name: 'Fan', state: 'off', brightness: null, dims: false },
+      { id: 'switch.hub_timer_ringing', name: 'Penguin Frog Hub Timer ringing', state: 'off', brightness: null, dims: false, of_device: true } ] },
     { id: 'pond', name: 'Pond', entities: [
       { id: 'light.lily_pad', name: 'Lily pad', state: 'off', brightness: null, dims: true },
       { id: 'switch.fountain', name: 'Fountain', state: 'unavailable', brightness: null, dims: false } ] },
@@ -189,12 +194,17 @@
         kelvin: 4000, min_kelvin: 2700, max_kelvin: 6500 },
       { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
-  const fakeScenes = [{ id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' }];
+  const fakeShortcuts = [{ id: 'scene.default', name: 'Default', state: 'unknown' }, { id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' },
+    { id: 'script.frame_next_picture', name: 'Frame: next picture', state: 'off', icon: 'mdi:image-album' },
+    { id: 'input_button.movie_night', name: 'Movie night', state: 'unknown' }];
+  const fakeActions = { light: ['turn_on', 'turn_off'], switch: ['turn_on', 'turn_off'], scene: ['turn_on'], script: ['turn_on'],
+    button: ['press'], input_button: ['press'] };
   function fakeSet(entity, action, data) {
-    const e = [...fakeHouse.flatMap(a => a.entities), ...fakeScenes].find(e => e.id === entity);
-    const scene = entity.startsWith('scene.');
-    if (!e || (scene && action !== 'turn_on')) return { error: "Not one of the house's lights, switches or scenes" };
-    e.state = scene ? new Date().toISOString() : action === 'turn_on' ? 'on' : 'off';
+    const e = [...fakeHouse.flatMap(a => a.entities), ...fakeShortcuts].find(e => e.id === entity);
+    const domain = entity.split('.')[0];
+    if (!e || !(fakeActions[domain] || []).includes(action)) return { error: "Not one of the house's lights, switches or shortcuts" };
+    if (domain === 'light' || domain === 'switch') e.state = action === 'turn_on' ? 'on' : 'off';
+    else if (domain !== 'script') e.state = new Date().toISOString();
     if (data.brightness_pct) e.brightness = data.brightness_pct * 2.55;
     if (data.color_temp_kelvin) e.kelvin = data.color_temp_kelvin;
     if (data.hs_color) e.hue = data.hs_color[0];

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-root="shortcuts">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<script src="https://appassets.androidplatform.net/assets/r1.js"></script>
+<link rel="stylesheet" href="https://appassets.androidplatform.net/assets/ui/ui.css">
+<link rel="stylesheet" href="../rooms/house.css">
+</head>
+<body>
+<nav id="crumbs" aria-label="Where you are"></nav>
+<div id="titlebar"><h1 id="title"></h1><i id="stripes" aria-hidden="true"></i><span id="count"></span></div>
+<div id="list"></div>
+<section id="open" hidden>
+  <div id="power"></div>
+  <div id="tabs" role="tablist"></div>
+  <div id="value" role="slider" aria-valuemin="0"></div>
+  <div id="openerr" class="err" role="status"></div>
+  <div class="scale"><button id="minus" class="step" aria-label="less">-</button><div id="steps"></div><button id="plus" class="step" aria-label="more">+</button></div>
+</section>
+<div id="note" role="status"></div>
+
+<script src="../rooms/house.js"></script>
+</body>
+</html>

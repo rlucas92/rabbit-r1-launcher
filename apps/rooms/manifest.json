@@ -1,7 +1,7 @@
 {
-  "name": "Rooms",
+  "name": "House",
   "icon": "💡",
-  "description": "Lights and switches · one page per Home Assistant area",
+  "description": "Lights and devices from Home Assistant",
   "pixel": "sun",
   "order": 2,
   "deck": true

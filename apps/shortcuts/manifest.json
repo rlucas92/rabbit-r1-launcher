@@ -1,0 +1,8 @@
+{
+  "name": "Shortcuts",
+  "icon": "✨",
+  "description": "Scenes, scripts and buttons from Home Assistant",
+  "pixel": "sparkle",
+  "order": 3,
+  "deck": true
+}

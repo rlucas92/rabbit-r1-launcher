@@ -46,7 +46,7 @@ class MainActivity : Activity(), SensorEventListener {
         /** Penguin Frog's page in the home deck (the deck reads the part after #) */
         const val ASSIST_URL = "$HOME_URL#pfrog"
         /** apps that use a single press themselves; elsewhere a press opens Penguin Frog */
-        val BUTTON_APPS = listOf("camera", "gemini", "hello", "pfrog", "rooms")
+        val BUTTON_APPS = listOf("camera", "gemini", "hello", "pfrog", "rooms", "shortcuts")
         /** The launcher's photo folders inside Pictures (Storage counts and cleans only these). */
         val PHOTO_FOLDERS = listOf("Rullino")
         /** set by a page while it needs the side button (e.g. to confirm in a menu); reset on every page */
@@ -1265,7 +1265,7 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface fun assistForget() { Assist.forget(this@MainActivity) }
         @JavascriptInterface fun captureHold(on: Boolean) { pageWantsHold = on }
 
-        // Rooms: lights and switches by Home Assistant area. While watched, every change arrives as an
+        // House and Shortcuts: lights and switches by Home Assistant area, and shortcuts. While watched, every change arrives as an
         // "ha-areas" event; the answer to haSet comes back as an "ha" event with the same id
         @JavascriptInterface fun haWatch() { HomeAssistant.watch(this@MainActivity) { emit("ha-areas", it) } }
         @JavascriptInterface fun haUnwatch() { HomeAssistant.unwatch() }
