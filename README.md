@@ -313,8 +313,57 @@ one level, and so does a swipe to the right, as a double press does. On the home
 anywhere on the screen; in other apps it starts at the left edge, so their own sideways gestures keep
 working. After more than two minutes away, the page starts again at the House level.
 
-**Choosing what shows.** Only what has the [label](https://www.home-assistant.io/docs/organizing/labels/)
-`expose-to-r1` in Home Assistant is listed:
+##### Everyday use
+
+Each of these starts on the House page, with the outline on **Lights**.
+
+| To do this | Do this |
+|---|---|
+| Turn every light off | Press to open Lights. **All lights** is outlined: press |
+| Turn one lamp on or off | Press to open Lights, turn the wheel to the lamp, press |
+| Dim a lamp that is on | Turn the wheel one click past the lamp's tile, onto its "60%", and press. Brightness is outlined: press, then turn the wheel. Press when done |
+| Change a lamp's warmth or colour | As for dimming, but turn to **Warmth** or **Colour** before the second press |
+| Run a scene | One click down to **Scenes**, press, turn to the scene, press. Its tile says "done" |
+| Go back | Double press, swipe to the right, or tap the title bar |
+| Say it instead | Hold the side button from any level, wait for the tone, and speak |
+
+Lists below the House page go round, so the last row is one click up from the first. Opening a level or a
+setting changes nothing in the house: only a press on a tile, or a turn of the wheel on an open setting, does.
+
+The page before this one listed everything by room, with a second box on every light. For a house with
+one room of three lights and ten scenes, counted from the first level:
+
+| Task | Before | Now |
+|---|---|---|
+| All lights off | 10 clicks, 2 presses | 0 clicks, 2 presses |
+| One lamp off | 10 clicks, 2 presses | 2 clicks, 2 presses |
+| Open a lamp's Brightness | 10 clicks, 3 presses | 1 click, 3 presses |
+| Open a lamp's Colour | 14 clicks, 3 presses | 5 clicks, 3 presses |
+| Run a scene | 8 clicks, 2 presses | 1 click, 2 presses |
+
+The counts were worked out from the two pages' lists, not timed on the device. What they assume is in
+[docs/rooms-design.md](docs/rooms-design.md#wheel-clicks-and-presses-before-and-after).
+
+##### Choosing what shows
+
+Only what has the [label](https://www.home-assistant.io/docs/organizing/labels/) `expose-to-r1` in Home
+Assistant is listed. Until something has it, the page says "Nothing to show yet" and names the label. To
+put things on the R1, in Home Assistant:
+
+1. **Create the label.** Go to **Settings → Areas, labels & zones**, open the **Labels** tab, select
+   **Create label** and name it `expose-to-r1`.
+2. **Label each room.** In **Settings → Areas, labels & zones**, select the edit button on the room's card
+   and add the label under **Add labels**.
+3. **Label the lights and switches.** In **Settings → Devices & services**, open the **Entities** tab,
+   select **Enter selection mode**, select the ones you want, then **Add label**. A label on a device covers
+   its lights and switches too.
+4. **Label the scenes.** In **Settings → Automations & scenes**, open the **Scenes** tab and do the same.
+5. **Look on the R1.** Flip away from the House page and back. A label change shows the next time the page
+   comes to the front.
+
+The menu names are from Home Assistant's [labels](https://www.home-assistant.io/docs/organizing/labels/) and
+[areas](https://www.home-assistant.io/docs/organizing/areas/) pages, checked against 2026.12. To take
+something off the R1, remove its label. The rules:
 
 - A light or switch shows when it has the label (on itself or on its device) and its room
   ([area](https://www.home-assistant.io/docs/organizing/areas/)) has it too. A room's label only allows the
@@ -339,9 +388,31 @@ show as the group's one tile, and the bulbs in it need no label. With two or mor
 the first row of Lights, for the whole house: a press turns them all off if any is on, and on otherwise. Its
 value says how many are on ("2 of 4") and opens settings that change the lights that are on.
 
-A press on a light can do one of two things, set by `LIGHT_PRESS` at the top of `apps/rooms/index.html`:
-`'toggle'` (the default, described above), or `'open'`, where a press opens the light's settings with the
-outline on Power and the value is only a word.
+##### Things to try
+
+After a change to `apps/rooms/index.html` or its `manifest.json`, send it with `./push-app.sh rooms` and go
+back to the home screen. No rebuild is needed.
+
+- **A press that opens the light.** `LIGHT_PRESS` at the top of `apps/rooms/index.html` is `'toggle'`: a
+  press turns a light on or off, as described above. Set it to `'open'` and a press opens the light's
+  settings with the outline on Power, and the value in the tile is only a word. On/off then takes two
+  presses, and every light is one stop of the wheel, on or off.
+- **Your own colours.** The kinds' colours are the first lines of the page's style: `--orange` for lights,
+  `--pink` for scenes, `--teal` for devices, `--purple` for the shadow. The lines under them give each
+  kind its dim colour, `--kd`, for the rule under what is off. Text on a fill is black, so keep the fills
+  light: the three there now are 6.9:1 or better against black.
+- **Fewer scenes.** Every labelled scene is a row. Label only the ones you run from the R1, and leave a
+  lamp's colour presets to the lamp's own Colour setting.
+- **Every light at once.** With two or more lights, **All lights** is the first row. Its value ("2 of 4")
+  opens Brightness, Warmth and Colour for the lights that are on, together.
+- **Hand it to someone else.** Ask a person who has not seen the page to turn off one lamp, with no
+  instructions, and watch where they stop. It is the quickest test of whether the page explains itself.
+- **The name in the app menu.** The page's first level is titled House, and the app menu still lists it as
+  Rooms. The menu's name is `"name"` in `apps/rooms/manifest.json`.
+
+Rough edges to know about: a light's value box is 60 px tall, under the 76 px this launcher uses for touch
+targets, so it is easy to reach with the wheel and a small target for a finger. The tile round it is full
+size.
 
 On an open setting one click of the wheel is 10% of brightness (down to 0, which turns the light off), a
 tenth of the light's range of whites for warmth (up is cooler), or 15° of hue at full saturation for colour.
