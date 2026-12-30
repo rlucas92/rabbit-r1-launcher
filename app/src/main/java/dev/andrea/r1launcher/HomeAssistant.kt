@@ -14,19 +14,21 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The lights, switches and scenes of the house, by Home Assistant area, for the "Rooms" pages.
+ * The lights and switches of the house, by Home Assistant area, and its shortcuts (scenes, scripts and
+ * buttons), for the House and Shortcuts pages.
  *
- * While a Rooms page is in front, one WebSocket connection stays open
+ * While one of those pages is in front, one WebSocket connection stays open
  * (https://developers.home-assistant.io/docs/api/websocket/). Home Assistant renders [AREAS] and
- * sends the result again each time a light, switch or scene changes, so the page needs no polling.
+ * sends the result again each time one of them changes, so the page needs no polling.
  * The address and the token are the ones [Assist] keeps; neither is ever handed to a page or logged.
  *
  * Only what has the label expose_to_r1 is listed, so the owner chooses in Home Assistant what the R1
- * shows. A light, switch or scene has it when it, or its device, has it. A light or switch is listed
- * when it has the label and its area has it too; a scene needs only its own label, with or without an
- * area. Hidden entities and a device's settings (entity category "config" or "diagnostic", such as a
- * voice satellite's mute switch) are left out, label or not. A page can only turn on or off, or run,
- * what the current connection's last list held. Nothing else in Home Assistant can be reached from a page.
+ * shows. A light or switch has it when it, or its device, has it, and is listed when its area has it
+ * too. A shortcut needs the label on itself, with or without an area: a label on a device does not make
+ * the device's buttons shortcuts. Hidden entities and a device's settings (entity category "config" or
+ * "diagnostic", such as a voice satellite's mute switch or a device's "Restart" button) are left out,
+ * label or not. A page can only turn on or off, run or press what the current connection's last list
+ * held. Nothing else in Home Assistant can be reached from a page.
  *
  * A switch that is one named part of a device (a voice satellite's "Timer ringing", a picture frame's
  * "Pause slideshow") is marked of_device, and the page lists it under Devices and not in its room. The
@@ -37,17 +39,23 @@ import java.util.concurrent.atomic.AtomicInteger
 object HomeAssistant {
     private const val TAG = "R1House"
     private val client by lazy { OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build() }
-    private val ACTIONS = setOf("turn_on", "turn_off")
+    /** What a page may ask of each domain. */
+    private val ACTIONS = mapOf(
+        "light" to setOf("turn_on", "turn_off"), "switch" to setOf("turn_on", "turn_off"),
+        "scene" to setOf("turn_on"), "script" to setOf("turn_on"),
+        "button" to setOf("press"), "input_button" to setOf("press"))
     private const val REGISTRY_ID = 1           // the entity registry, asked once: it says which entities are settings
     private const val LIST_ID = 2               // the render_template subscription
 
     /**
      * One small answer holds every room:
      * { areas: [{ id, name, entities: [{ id, name, state, brightness, dims, modes, kelvin, min_kelvin,
-     *   max_kelvin, hue, members, of_device }] }], no_area: [entity ids], scenes: [{ id, name, state }] }
+     *   max_kelvin, hue, members, icon, of_device }] }], no_area: [entity ids], shortcuts: [{ id, name, state, icon }] }
      * of_device is added in [Watch.onAreas], to a device's own switches only. modes are the light's supported colour modes; members are the lights a light group is made of.
+     * icon is the one set in Home Assistant ("mdi:floor-lamp"), or null.
      * areas are the labelled areas, with their labelled lights and switches; no_area lists the labelled
-     * lights and switches whose area is missing or has no label; scenes holds every labelled scene, by name.
+     * lights and switches whose area is missing or has no label; shortcuts holds every scene, script,
+     * button and input_button that has the label itself, by name.
      * The label is tested with label_entities and label_devices, not labels(device_id(x)): for an entity
      * with no device that is labels(none), which is every label.
      */
@@ -56,8 +64,12 @@ object HomeAssistant {
 {%- set devices = label_devices('expose_to_r1') -%}
 {%- set rooms = label_areas('expose_to_r1') -%}
 {%- set shown = namespace(ids=[]) -%}
-{%- for s in (states.light | list + states.switch | list + states.scene | list) if (s.entity_id in labelled or device_id(s.entity_id) in devices) and not is_hidden_entity(s.entity_id) -%}
+{%- for s in (states.light | list + states.switch | list) if (s.entity_id in labelled or device_id(s.entity_id) in devices) and not is_hidden_entity(s.entity_id) -%}
   {%- set shown.ids = shown.ids + [s.entity_id] -%}
+{%- endfor -%}
+{%- set run = namespace(ids=[]) -%}
+{%- for s in (states.scene | list + states.script | list + states.button | list + states.input_button | list) if s.entity_id in labelled and not is_hidden_entity(s.entity_id) -%}
+  {%- set run.ids = run.ids + [s.entity_id] -%}
 {%- endfor -%}
 {%- set out = namespace(areas=[]) -%}
 {%- for a in rooms -%}
@@ -72,7 +84,8 @@ object HomeAssistant {
         'min_kelvin': s.attributes.get('min_color_temp_kelvin'),
         'max_kelvin': s.attributes.get('max_color_temp_kelvin'),
         'hue': (s.attributes.get('hs_color') or [none])[0],
-        'members': s.attributes.get('entity_id', [])}] -%}
+        'members': s.attributes.get('entity_id', []),
+        'icon': s.attributes.get('icon')}] -%}
   {%- endfor -%}
   {%- if room.entities -%}
     {%- set out.areas = out.areas + [{'id': a, 'name': area_name(a), 'entities': room.entities}] -%}
@@ -82,19 +95,19 @@ object HomeAssistant {
 {%- for s in (states.light | list + states.switch | list) if s.entity_id in shown.ids and area_id(s.entity_id) not in rooms -%}
   {%- set loose.ids = loose.ids + [s.entity_id] -%}
 {%- endfor -%}
-{%- set free = namespace(scenes=[]) -%}
-{%- for s in states.scene | sort(attribute='name') if s.entity_id in shown.ids -%}
-  {%- set free.scenes = free.scenes + [{'id': s.entity_id, 'name': s.name, 'state': s.state}] -%}
+{%- set free = namespace(shortcuts=[]) -%}
+{%- for s in (states.scene | list + states.script | list + states.button | list + states.input_button | list) | sort(attribute='name') if s.entity_id in run.ids -%}
+  {%- set free.shortcuts = free.shortcuts + [{'id': s.entity_id, 'name': s.name, 'state': s.state, 'icon': s.attributes.get('icon')}] -%}
 {%- endfor -%}
-{{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids, 'scenes': free.scenes} | to_json }}"""
+{{ {'areas': out.areas | sort(attribute='name'), 'no_area': loose.ids, 'shortcuts': free.shortcuts} | to_json }}"""
 
     @Volatile private var watch: Watch? = null
 
     /**
-     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea, scenes: [...] } now and
+     * Starts (or restarts) the connection. [emit] gets { areas: [...], noArea, shortcuts: [...] } now and
      * after every change (noArea: how many labelled lights and switches are in an area without the label,
-     * or in none; scenes: every labelled scene), or { error } when the house cannot be read; after an
-     * error the connection is closed.
+     * or in none; shortcuts: every labelled scene, script and button), or { error } when the house cannot
+     * be read; after an error the connection is closed.
      */
     fun watch(ctx: Context, emit: (JSONObject) -> Unit) {
         unwatch()
@@ -108,17 +121,16 @@ object HomeAssistant {
     fun unwatch() { watch?.end(); watch = null }
 
     /**
-     * [action] is turn_on or turn_off for a light or switch, and turn_on only for a scene, which takes
-     * no data. [asked] is JSON; for a light being turned on it may hold
+     * [action] is turn_on or turn_off for a light or switch, turn_on for a scene or script, and press for
+     * a button or input_button; only a light takes data. [asked] is JSON; for a light being turned on it may hold
      * brightness_pct (1 to 100), color_temp_kelvin (1000 to 12000) and hs_color ([hue 0 to 360,
      * saturation 0 to 100]). Anything else in it is dropped. [done] gets { ok } or { error }; it is refused
      * when the current connection has not listed [entity], or there is no connection or no list yet.
      */
     fun set(entity: String, action: String, asked: String, done: (JSONObject) -> Unit) {
         val domain = entity.substringBefore('.')
-        val allowed = if (domain == "scene") action == "turn_on" else domain in setOf("light", "switch") && action in ACTIONS
         val w = watch
-        if (w == null || entity !in w.listed || !allowed) { done(error("Not one of the house's lights, switches or scenes")); return }
+        if (w == null || entity !in w.listed || action !in ACTIONS[domain].orEmpty()) { done(error("Not one of the house's lights, switches or shortcuts")); return }
         val data = JSONObject()
         if (domain == "light" && action == "turn_on") runCatching { JSONObject(asked) }.getOrNull()?.let { a ->
             a.optInt("brightness_pct").takeIf { it in 1..100 }?.let { data.put("brightness_pct", it) }
@@ -205,11 +217,11 @@ object HomeAssistant {
                 val es = kept(area.optJSONArray("entities"))
                 if (es.length() > 0) areas.put(area.put("entities", es))
             }
-            val scenes = kept(house.optJSONArray("scenes"))
+            val shortcuts = kept(house.optJSONArray("shortcuts"))
             val loose = house.optJSONArray("no_area") ?: JSONArray()
             val noArea = (0 until loose.length()).count { loose.optString(it) !in settings }
             listed = ids
-            emit(JSONObject().put("areas", areas).put("noArea", noArea).put("scenes", scenes))
+            emit(JSONObject().put("areas", areas).put("noArea", noArea).put("shortcuts", shortcuts))
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
