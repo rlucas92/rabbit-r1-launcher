@@ -18,6 +18,15 @@ Files: `app/src/main/assets/ui/icons/*.svg` and `app/src/main/res/drawable-nodpi
 Source: https://pixeliconlibrary.com · https://github.com/hackernoon/pixel-icon-library
 License: https://creativecommons.org/licenses/by/4.0/ (see `app/src/main/assets/ui/icons/LICENSE.txt`).
 
+## Icons — Material Design Icons by Pictogrammers, Pictogrammers Free License
+
+File: `app/src/main/assets/ui/mdi.json`: each icon's name and its SVG path, taken unchanged from the
+`svg/*.svg` files of the `@mdi/svg` 7.4.47 package. The House and Shortcuts pages draw the icon set in
+Home Assistant for an entity.
+Source: https://pictogrammers.com/library/mdi/ · https://github.com/Templarian/MaterialDesign-SVG
+License: Pictogrammers Free License; the icons are distributed under Apache 2.0
+(see `app/src/main/assets/ui/mdi-LICENSE.txt`, the package's `LICENSE`, unchanged).
+
 ## Libraries (Gradle dependencies, downloaded at build time, not stored in this repo)
 
 | Library | License |
