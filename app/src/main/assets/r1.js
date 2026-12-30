@@ -195,7 +195,10 @@
       { id: 'switch.kettle', name: 'Kettle', state: 'off', brightness: null, dims: false } ] },
   ];
   const fakeShortcuts = [{ id: 'scene.default', name: 'Default', state: 'unknown' }, { id: 'scene.goodnight', name: 'Goodnight', state: 'unknown' },
-    { id: 'script.frame_next_picture', name: 'Frame: next picture', state: 'off', icon: 'mdi:image-album' },
+    { id: 'script.frame_next_picture', name: 'Frame: next picture', state: 'off', icon: 'mdi:skip-next' },
+    { id: 'script.frame_previous_picture', name: 'Frame: previous picture', state: 'off', icon: 'mdi:skip-previous' },
+    { id: 'script.frame_send_picture_to_phone', name: 'Frame: send the picture to my phone', state: 'off', icon: 'mdi:cellphone-arrow-down' },
+    { id: 'script.frame_sync', name: 'Frame: sync with the album', state: 'off', icon: 'mdi:sync' },
     { id: 'input_button.movie_night', name: 'Movie night', state: 'unknown' }];
   const fakeActions = { light: ['turn_on', 'turn_off'], switch: ['turn_on', 'turn_off'], scene: ['turn_on'], script: ['turn_on'],
     button: ['press'], input_button: ['press'] };
@@ -205,6 +208,8 @@
     if (!e || !(fakeActions[domain] || []).includes(action)) return { error: "Not one of the house's lights, switches or shortcuts" };
     if (domain === 'light' || domain === 'switch') e.state = action === 'turn_on' ? 'on' : 'off';
     else if (domain !== 'script') e.state = new Date().toISOString();
+    // a script is on while it runs: the frame's long ones for a few seconds here, any other for a moment
+    else { e.state = 'on'; setTimeout(() => { e.state = 'off'; r1.haWatch(); }, /next|previous|sync/.test(entity) ? 4000 : 300); }
     if (data.brightness_pct) e.brightness = data.brightness_pct * 2.55;
     if (data.color_temp_kelvin) e.kelvin = data.color_temp_kelvin;
     if (data.hs_color) e.hue = data.hs_color[0];

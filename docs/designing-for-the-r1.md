@@ -64,6 +64,8 @@ above, fold into `…` when they do not fit, and jump back on a tap.
 **Say what happened, where it happened.** A row is changed in place and never rebuilt, so nothing blinks.
 It shows what was asked at once, keeps it until the house reports the same or three seconds pass, and
 says "no answer" on that row if the house refused. An error at the top of the screen is not seen.
+Something that takes a while says what it is doing on its row until the house reports it has ended, and
+only then "done": the frame's next picture says "waking the frame" for the minute the frame takes.
 
 **Answer the button at once.** A press reaches the page 0.3 s after the button is let go, because it may
 be the first of two. Show "pressed" on the outline at button down, or the press feels missed.

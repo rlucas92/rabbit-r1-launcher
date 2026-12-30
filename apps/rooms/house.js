@@ -101,9 +101,22 @@ const SETTINGS = {
     index: x => x.state === 'on' && x.kelvin == null && x.hue != null ? Math.round(x.hue / HUE_STEP) % (360 / HUE_STEP) : -1,
     end: () => 0 },
 };
-/** A shortcut: never on, says "done" after a press, which sends action. head: its heading on Shortcuts. */
+// What a script's row says while it runs, from the press, until the house reports it has ended. List a script here
+// when it takes more than a few seconds. One that is not listed says "done" at the press, as a scene does, and
+// "running" only if the house still reports it running after that.
+const RUNNING = {
+  'script.frame_next_picture': 'waking the frame',
+  'script.frame_previous_picture': 'waking the frame',
+  'script.frame_sync': 'syncing',
+};
+/** Is this a script that is running? Home Assistant reports a script "on" while it runs; a scene's and a button's state is a time. */
+const running = x => !!KINDS[x.id.split('.')[0]]?.action && x.state === 'on';
+/**
+ * A shortcut: never on, says "done" after a press, which sends action. A script that is running says so instead.
+ * "done" comes first, so a quick script never goes from "done" to "running" and back. head: its heading on Shortcuts.
+ */
 const shortcut = (px, action, head) => ({ icon: [px, px], colour: 'scene', action, head, press: run, settings: () => [],
-  says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : '' });
+  says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : running(x) ? RUNNING[x.id] || 'running' : '' });
 // icon: [off, on], used when Home Assistant has none set; colour: the k- class of its rows
 const KINDS = {
   light: { icon: ['lightbulb', 'lightbulb-solid'], colour: 'light', says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
@@ -174,12 +187,17 @@ function toggle(x) {
   paint();
 }
 
-/** A press on a shortcut: runs or presses it, and its row says "done" for PENDING_MS. A shortcut has no state to wait for. */
+/**
+ * A press on a shortcut: runs or presses it, and its row says "done" for PENDING_MS. A scene or a button has no state
+ * to wait for. A script listed in RUNNING is asked to be on, as a light is: its row says its text at once, and
+ * "no answer" if the house does not report it running in time. A script that is running is not started again.
+ */
 function run(x) {
-  if (x.state === 'unavailable') return r1.vibrate(BUMP_MS);
+  if (x.state === 'unavailable' || running(x)) return r1.vibrate(BUMP_MS);
   r1.vibrate(TAP_MS);
   noAnswer.delete(x.id);
-  doneFor(x.id);
+  if (RUNNING[x.id]) { delete doneUntil[x.id]; want(x, { state: 'on' }); }
+  else doneFor(x.id);
   send([x], KINDS[x.kind].action);
   paint();
 }
@@ -228,6 +246,8 @@ async function send(es, action, dataFor = () => ({})) {
   if (answers.some(r => r.error)) paint();
 }
 function refused(id) { noAnswer.add(id); delete pending[id]; delete doneUntil[id]; }
+/** Drops what was asked of shortcuts. A page that stops watching gets no reports, so settle() would say "no answer" for a script that is running. */
+function forgetAsked() { Object.keys(pending).filter(id => KINDS[id.split('.')[0]]?.action).forEach(id => delete pending[id]); }
 const failed = x => targets(x).some(e => noAnswer.has(e.id));
 /** Asks the launcher to watch the house; what is sent before its first list is held. */
 function watch() { awaiting = true; r1.haWatch(); }
@@ -244,7 +264,13 @@ r1.on('ha-areas', r => {
   const h = takeHeld();
   h.forEach(c => c.es.forEach(e => { if (pending[e.id]) want(e, {}); if (doneUntil[e.id]) doneFor(e.id); }));
   apply();
-  h.forEach(c => send(c.es, c.action, c.dataFor));
+  h.forEach(c => {
+    // a held press on a script that this list reports running is not sent: its row says it is running
+    const busy = c.es.filter(e => reported[e.id] && running(reported[e.id]));
+    busy.forEach(e => delete doneUntil[e.id]);
+    if (!busy.length) send(c.es, c.action, c.dataFor);
+  });
+  if (h.length) paint();
 });
 function apply() {
   const r = latest;
@@ -266,7 +292,15 @@ function apply() {
       { id: LIGHTS, name: 'Lights', entities: areas.flatMap(a => a.entities.filter(e => !e.of_device).map(e => ({ ...e, room: a.name }))) },
       { id: DEVICES, name: 'Devices', entities: areas.flatMap(a => a.entities.filter(e => e.of_device)) },
     ]).filter(a => a.entities.length);
+    const was = reported;
     reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
+    // a script that is reported running, or that has just ended, has answered, however late: its "no answer" goes.
+    // One that has ended says "done"
+    for (const e of Object.values(reported)) {
+      const ended = was[e.id] && running(was[e.id]) && !running(e);
+      if (running(e) || ended) noAnswer.delete(e.id);
+      if (ended) doneFor(e.id);
+    }
     Object.keys(pending).forEach(settle);
     // a section or light that has gone, or a light left with nothing to set: up to the level that is still there.
     // A setting that has gone: the light's first
@@ -343,8 +377,8 @@ function thingRow(x, now, nameOf) {
   }, { go: opens, px: true });
   addRow([main], () => {
     const x = now();
-    fill(main, nameOf(x), kind.says(x), { on: !kind.action && x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x),
-      px: entityIcon(x) });
+    fill(main, nameOf(x), kind.says(x), { on: !kind.action && x.state === 'on', away: x.state === 'unavailable', live: justRan(x) || running(x),
+      doing: running(x) && !justRan(x), err: failed(x), px: entityIcon(x) });
     if (!opens && !kind.action) main.setAttribute('aria-pressed', x.state === 'on');
   });
 }
@@ -357,8 +391,11 @@ function addRow(parts, paint, box = $('list')) {
   box.append(row);
   rows.push(paint);
 }
-/** Fills in a tile: on fills it (for on/off things only), away dashes it, live shows the word in white. small: a line under the name; px: its icon's address, or none yet. */
-function fill(b, name, word, { on = false, away = false, live = false, err = false, small = '', px = '' } = {}) {
+/**
+ * Fills in a tile: on fills it (for on/off things only), away dashes it, live shows the word in white, doing lets the
+ * word take two lines (a running script's text). small: a line under the name; px: its icon's address, or none yet.
+ */
+function fill(b, name, word, { on = false, away = false, live = false, doing = false, err = false, small = '', px = '' } = {}) {
   b.querySelector('.label').textContent = name;
   b.querySelector('small').textContent = small;
   b.querySelector('.word').textContent = word;
@@ -367,6 +404,7 @@ function fill(b, name, word, { on = false, away = false, live = false, err = fal
   b.classList.toggle('on', on);
   b.classList.toggle('away', away);
   b.classList.toggle('live', live);
+  b.classList.toggle('doing', doing);
 }
 
 // ── Home Assistant's icons (Material Design Icons), drawn as pixels: each cell of the 24 x 24 grid fully on or off,
@@ -700,6 +738,41 @@ async function check() {
     latest.shortcuts[0].state = new Date().toISOString(); apply();     // the house reports when the scene ran
     ok(stops.every((s, i) => word(i) === 'done' && !s.el.hasAttribute('aria-pressed')) && buttons().every((b, i) => b === rowsBefore[i]),
       'each shortcut says done, and its report changes the rows in place');
+
+    // a script is "on" while it runs. script.s still says "done" from the press above
+    const script = tile('Next picture'), err = i => stops[i].el.querySelector('.err').textContent;
+    const report = state => { latest.shortcuts.find(e => e.id === 'script.s').state = state; apply(); };
+    report('on');
+    ok(word(script) === 'done', 'a script that was just pressed still says done when the house reports it running');
+    n = sent.length; stops[script].el.click();
+    ok(sent.length === n, 'a press on a script that is running sends nothing');
+    report('off');
+    ok(word(script) === 'done', 'and it says done when it ends');
+    delete doneUntil['script.s']; report('on');
+    ok(word(script) === 'running' && stops[script].el.classList.contains('live'), 'a script the house reports running says running');
+    report('off');
+    ok(word(script) === 'done', 'and done when it ends');
+
+    RUNNING['script.s'] = 'waking the frame'; delete doneUntil['script.s']; paint(); n = sent.length;
+    stops[script].el.click();
+    ok(word(script) === 'waking the frame' && stops[script].el.classList.contains('doing') && sent.length === n + 1
+      && last().slice(0, 2).join(' ') === 'script.s turn_on', 'a listed script says its text from the press');
+    stops[script].el.click();
+    ok(sent.length === n + 1, 'a second press sends nothing');
+    pending['script.s'].until = 0; settle('script.s'); paint();
+    ok(err(script) === 'no answer', 'with no report in time that it is running, a listed script says no answer');
+    report('on');
+    ok(word(script) === 'waking the frame' && err(script) === '', 'a late report that it is running clears no answer');
+    report('off');
+    ok(word(script) === 'done' && !stops[script].el.classList.contains('doing'), 'and it says done when it ends');
+    stops[script].el.click();
+    ok(word(script) === 'waking the frame' && sent.length === n + 2, 'pressed again while it says done, it says its text');
+    report('on'); report('off'); delete doneUntil['script.s']; paint();
+    watch(); n = sent.length; stops[script].el.click();
+    ok(sent.length === n && word(script) === 'waking the frame', 'a press on a listed script before the first list is held');
+    const busy = house0(); busy.shortcuts.find(e => e.id === 'script.s').state = 'on'; __r1emit('ha-areas', busy);
+    ok(sent.length === n && word(script) === 'waking the frame', 'and is not sent when that list reports the script running');
+    delete RUNNING['script.s'];
     latest = { areas: [], shortcuts: [] }; apply();
     ok(noteText().startsWith('Nothing to show yet') && noteText().includes('a scene, a script or a button'), 'an empty Shortcuts shows its hint');
     checkResult = 'checks pass';
@@ -721,7 +794,7 @@ else {
     watch();
   });
   // a hold shows Penguin Frog and pauses this page before any "up" arrives
-  r1.on('pause', () => { front = false; pausedAt = Date.now(); unpress(); takeHeld(); r1.haUnwatch(); });
+  r1.on('pause', () => { front = false; pausedAt = Date.now(); unpress(); takeHeld(); forgetAsked(); r1.haUnwatch(); });
   setInterval(() => { if (front && problem) watch(); }, RETRY_MS);
   r1.deckPages(1, 0);
   build();
