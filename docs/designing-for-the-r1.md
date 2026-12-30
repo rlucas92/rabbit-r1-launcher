@@ -1,6 +1,6 @@
 # Designing features for the R1
 
-Notes for adding a page or a feature to this launcher. They come from building Rooms, where the first
+Notes for adding a page or a feature to this launcher. They come from building the House page (the app `rooms`), where the first
 version was confusing, the second was clear but busy, and the third sorted the house by kind. [rooms-design.md](rooms-design.md) has the full story of that
 page; this file keeps the rules that should carry over to anything else.
 
@@ -21,7 +21,7 @@ These hold in every page. A feature that needs one of them to mean something els
 
 | Input | Means | Never |
 |---|---|---|
-| Wheel | Acts on what is outlined: it moves the outline in a list, it changes the value of an open setting | Two meanings on one screen. A mode switch for the wheel |
+| Wheel | Acts on what is outlined: it moves the outline in a list, on a page for one thing's settings it changes the value that is showing | Two meanings on one screen. A mode switch for the wheel |
 | Press | Does what the outlined thing says | "Next field", "change mode", or anything the row does not say |
 | Double press | Back: up one level | Anything else. The launcher takes it before the page does |
 | Triple press | Sleep | |
@@ -32,14 +32,18 @@ These hold in every page. A feature that needs one of them to mean something els
 
 ## Rules that held up
 
-**One screen, one job for the wheel.** If the wheel must do a second thing, that is a second screen. In
-Rooms a setting opens on the whole screen, and only there does the wheel change a value. The first version
+**One screen, one job for the wheel.** If the wheel must do a second thing, that is a second screen. On
+the House page a light opens on a page of its own, and only there does the wheel change a value. The first version
 switched the wheel's job with a small label, and a turn meant to scroll changed a real light.
 
 **The outline is the cursor.** Exactly one thing is outlined, and both the wheel and the press act on it.
-If a row has two actions, the second is a part inside the same tile that is a stop of its own only while
-it can do something: a light's value ("60%") is a stop while the light is on, and opens its settings. A
-stop that comes and goes must not move the outline to another row.
+A row is one stop and does one thing at a press: a tile that opens a page ends in `›`, and a tile that
+acts does not. The one exception is a page where the wheel changes a value, such as a light's page. There
+the outline stays on what a press does (Power), and the marker on the scale shows what the wheel changes.
+
+**What only touch can reach must be optional.** The tabs on a light's page are touch only, because the
+wheel and the button are both taken. That holds because the page opens on the tab used most (Brightness),
+and the others can be asked of Penguin Frog.
 
 **Lists, in one column.** The wheel goes up and down, so the outline should too. A grid makes it zigzag.
 
@@ -64,8 +68,8 @@ says "no answer" on that row if the house refused. An error at the top of the sc
 **Answer the button at once.** A press reaches the page 0.3 s after the button is let go, because it may
 be the first of two. Show "pressed" on the outline at button down, or the press feels missed.
 
-**Opening is safe.** Moving the outline, opening a level and opening a setting change nothing in the
-house. Only a press on an action, or a turn on an open setting, does. After two minutes away a page
+**Opening is safe.** Moving the outline, opening a level, opening a light's page and choosing a tab change
+nothing in the house. Only a press on an action, or a turn of the wheel on a light's page, does. After two minutes away a page
 starts again at its first level, so a turn never changes something on a screen nobody remembers opening.
 
 **A spin is one command.** Wheel steps are shown at once and sent when the wheel has rested 0.2 s.
@@ -79,7 +83,7 @@ Colour goes round. Say which end was reached on the screen too.
 - Names 32 px, states and breadcrumbs 28 px. The pixel title font only in multiples of 8 px.
 - About five rows fit under a title. A list longer than that scrolls with the outline.
 - State is a word as well as a colour: "on", "60%", "unavailable", "no answer".
-- Colour says the kind, and a fill says it is on. Lights are orange, scenes pink, devices teal, each with a
+- Colour says the kind, and a fill says it is on. Lights are orange, shortcuts pink, devices teal, each with a
   pixel icon. What is on is a solid tile on a hard shadow; what is off is a plain line with a thin rule
   under it; unavailable has a dashed rule. The white outline is the cursor, and a ring in the shadow's
   colour is pressed. No gradients, glows, blinking or looping motion. Only colour changes, in 120 ms.
@@ -96,10 +100,10 @@ Colour goes round. Say which end was reached on the screen too.
 | 40 ms bump | The end of a range, a list going round, or a press that could do nothing |
 | Tone | The microphone has started |
 
-## Adding to Rooms
+## Adding to House and Shortcuts
 
-A kind of device is one entry in `KINDS` in `apps/rooms/index.html`: what its row says, what a press does,
-and its settings. Light, switch and scene are there today. A setting has one of a few types: on/off, amount (stops at two ends), round (goes
+A kind of device is one entry in `KINDS` in `apps/rooms/house.js`: what its row says, what a press does,
+and its settings. Light and switch are there today, and scene, script and button for Shortcuts. A setting has one of a few types: on/off, amount (stops at two ends), round (goes
 round). "How it grows" in [rooms-design.md](rooms-design.md) lists how fans, blinds, speakers, heating and
 locks are meant to fit, and the two setting types they still need (choice and action).
 
@@ -123,11 +127,11 @@ set `handled` on the event while it has a level to go up, and stop its work on `
 
 - In a desktop browser the page runs against a simulated house (`fakeHouse` in `r1.js`): arrow keys are the
   wheel, space is the press, Esc is back.
-- `apps/rooms/index.html#check` runs the page's own checks and never connects to the house.
-- On the R1, replace `r1.haSet` in the Rooms frame with a recorder (`tools/r1-eval.mjs`) before pressing
+- `apps/rooms/index.html#check` runs the pages' own checks and never connects to the house.
+- On the R1, replace `r1.haSet` in the House and Shortcuts frames with a recorder (`tools/r1-eval.mjs`) before pressing
   anything, and read what it recorded. The rows are real devices.
 - `tools/deck-check.sh` and `tools/button-check.sh` send real wheel clicks and button presses over USB and
-  stay away from Rooms.
+  stay away from House and Shortcuts.
 
 ## Tried and dropped
 
@@ -136,11 +140,14 @@ set `handled` on the event while it has a level to go up, and stop its work on `
 | A "wheel:" label that switches what the wheel does | You had to remember the mode, and the label was far from the selected thing |
 | Hold and turn | The wheel and the button are on the same side of the device |
 | A grid of tiles | The outline zigzags under an up and down wheel |
-| A bar on every row | The percentage says it. The bar belongs on the open setting |
+| A bar on every row | The percentage says it. The bar belongs on the light's page |
 | Showing the new state, then the house's last answer | The page contradicted itself for a moment: the blink |
 | Starting the microphone at button down | Android's microphone indicator flashed on every press |
 | A back swipe only from a 30 px strip at the left edge | Under 3 mm wide: too hard to hit with a finger |
 | A `›` box beside every light, as a second stop | Twice the wheel clicks for every light, on or off, and two boxes to read |
+| A light's value as a second stop while the light is on | The same tile did two things, and how many clicks a lamp was away changed with what was on |
+| A list of a light's settings, each opening on a screen of its own | Two levels to reach Brightness, and a "press when done" to leave it. One page with tabs is one level |
+| A new connection to the house for each deck page | The first press after a flip waited 2.4 s for the new connection's list |
 | A first level by room | With one real room it was a step that sorted nothing |
 | The same white outline for every row | A scene, a light and a switch could only be told apart by reading |
 | Borderless dark grey slabs for what is off | 1.3:1 on black: the edges barely showed |

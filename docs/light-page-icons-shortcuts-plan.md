@@ -225,6 +225,15 @@ Shortcuts, icons, "Settings to try" without `LIGHT_PRESS`, the app menu's name, 
 6. Scan every diff for the hub's address and token before a push. Say in both pull requests what was and
    was not run on the device.
 
+## Changed while building
+
+- **The connection is kept across a flip.** On the R1 a new connection took 2.4 s to list the house, so the
+  first press after a flip to Shortcuts waited that long. `HomeAssistant.unwatch()` now closes the
+  connection half a second later, and `watch()` before that keeps it and hands the new page the list it
+  holds. The page still holds a press made before a list has come, for a first connection.
+- `check()` is `async`, because a wheel step is sent after a short wait.
+- A shortcut is never shown as on: a script that is running reports "on", and the title would count it.
+
 ## Not in this plan
 
 - Starting an automation directly, and scripts that need fields.

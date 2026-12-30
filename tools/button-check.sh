@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the side button's press counting on the R1 (on the cable): sends short presses to the real button
 # device and looks at which home deck page is in front and whether the screen is on. It presses only on the
-# clock and Penguin Frog's page, never on Rooms, so nothing in the house is switched. It never holds the
+# clock and Penguin Frog's page, never on House or Shortcuts, so nothing in the house is switched. It never holds the
 # button, so the microphone does not start. Needs Node 22 or newer.
 # Usage: tools/button-check.sh
 set -euo pipefail
@@ -10,8 +10,8 @@ cd "$(dirname "$0")"
 BUTTON=/dev/input/event0       # mtk-kpd: key 116, which button-remap.sh turns into F12
 SETTLE=1                       # seconds; longer than SideButton.DOUBLE_MS, so the presses have been counted
 press() {
-  local not_rooms; not_rooms=$(node r1-eval.mjs 'page !== DECK.indexOf("rooms") + 1')
-  [ "$not_rooms" = "true" ] || { echo "✗ Rooms is in front: stopped before pressing"; exit 1; }
+  local safe; safe=$(node r1-eval.mjs '!["rooms", "shortcuts"].includes(DECK[page - 1])')
+  [ "$safe" = "true" ] || { echo "✗ House or Shortcuts is in front: stopped before pressing"; exit 1; }
   local one="sendevent $BUTTON 1 116 1; sendevent $BUTTON 0 0 0; sendevent $BUTTON 1 116 0; sendevent $BUTTON 0 0 0"
   local cmd="$one" i; for ((i = 1; i < $1; i++)); do cmd="$cmd; sleep 0.1; $one"; done
   adb shell "$cmd"; sleep "$SETTLE"

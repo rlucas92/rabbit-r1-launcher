@@ -77,7 +77,7 @@
     },
     // The home deck shows mini-apps as pages, one after the other (DECK in assets/home/index.html).
     // Inside one: r1.deck('next' | 'prev') flips when the wheel passes the page's end, and
-    // r1.deckPages(count, index) says the page has pages of its own (Rooms: one per room).
+    // r1.deckPages(count, index) says the page has pages of its own (House and Shortcuts are one page each).
     // The deck sends 'resume' ({ from: 'prev' | 'next' | 'back' }) when the page comes to the front and
     // 'pause' when it leaves. Outside the deck these do nothing.
     inDeck: inDeck(),

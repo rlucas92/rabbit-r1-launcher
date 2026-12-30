@@ -2,26 +2,60 @@
 
 Status: the first design was chosen by the owner on 20 Dec 2026; its build steps are in
 [rooms-plan.md](rooms-plan.md). On 29 Dec 2026 the owner chose a second design, [the House page by
-kind](#second-design-the-house-page-by-kind), which replaces the House and Room levels and the look. The rest
-of this note is the first design, kept as the record of why the inputs work as they do; where the second
-design replaced something, it says so.
+kind](#second-design-the-house-page-by-kind), which replaces the House and Room levels and the look, and
+the same day a third, [a light's page, Home Assistant's icons and
+Shortcuts](#third-design-a-lights-page-icons-and-shortcuts), which replaces the light's tile and its settings
+and moves scenes to a page of their own. The rest of this note is the first design, kept as the record of
+why the inputs work as they do; where a later design replaced something, it says so.
 The rules that carry over to other pages are in [designing-for-the-r1.md](designing-for-the-r1.md).
 
 Rooms is the part of the home deck that controls the house through Home Assistant. This note redesigns how
 it is used, and sets the patterns that later device types, scenes and other functions build on. The first
 build is a prototype with lights and switches only.
 
+## Third design: a light's page, icons and Shortcuts
+
+Asked for by the owner on 29 Dec 2026, after trying the second design on the R1. The four decisions, their
+options and the evidence are in
+[light-page-icons-shortcuts-design.md](light-page-icons-shortcuts-design.md); the build steps are in
+[light-page-icons-shortcuts-plan.md](light-page-icons-shortcuts-plan.md). In brief:
+
+<p align="center">
+  <img src="screens/house-lights.png" alt="Lights: one tile for each light, with its own icon" width="200">
+  <img src="screens/house-light.png" alt="A light's page: Power, three tabs, and Brightness at 60%" width="200">
+  <img src="screens/shortcuts.png" alt="Shortcuts: scenes, a script and a button" width="200">
+</p>
+
+- **A light's tile is one button.** A press opens the light's page. The value in the tile ("60%") is only
+  a word. This replaces decision 2 below: the value as a second stop, and the `LIGHT_PRESS` setting, are
+  gone.
+- **A light's page.** A Power button on top, and under it one of Brightness, Warmth or Colour, chosen with
+  tabs. The wheel always changes the setting that is showing, a press of the side button is always Power,
+  and the tabs are touch only. The light's settings list and the open-setting level, with its "press when
+  done", are gone: the house has three levels.
+- **Icons from Home Assistant.** A tile shows the icon set for that entity, drawn on the icon's 24 x 24
+  grid with hard cells so it sits with the pixel type. The whole Material Design Icons set is inside the
+  app.
+- **Shortcuts.** A deck page after House for what is run and not switched: scenes, scripts, `button` and
+  `input_button`. Each needs the label on itself. House keeps Lights and Devices. The app menu says House
+  and Shortcuts.
+
+What it costs: turning a light off is one press more than in the second design, because the first press
+on a tile now opens it. The owner chose that for a tile that always does the same thing. Warmth and Colour
+need a finger on the screen.
+
+One thing came out of trying it on the R1. A flip from House to Shortcuts closed the connection to Home
+Assistant and opened a new one, and the new one took 2.4 s to list the house, during which a press on a
+shortcut waited. The launcher now keeps the connection for half a second after a page stops watching, so a
+flip between the two keeps it: the same press went out 51 ms after the flip.
+
 ## Second design: the House page by kind
 
 Chosen by the owner on 29 Dec 2026, after a week with the first design. Built on the branch
 `feat/house-by-kind`, together with the label filter.
 
-<p align="center">
-  <img src="screens/house.png" alt="The House page: Lights, Scenes and Devices" width="240">
-  <img src="screens/house-lights.png" alt="Lights: a light that is on, with its value, and two things that are off" width="240">
-</p>
-
-The screenshots are from the R1, showing the page's sample house.
+The second design's own screenshots were replaced by the third design's, above. All of them are from the R1,
+showing the pages' sample house.
 
 ### What was wrong
 
@@ -37,7 +71,7 @@ The owner's report, and what the hub held that day:
 
 ### Decisions
 
-**1. How is the house organised?**
+**1. How is the house organised?** The third design moved Scenes to the Shortcuts page.
 
 - **Chosen: a House page by kind.** `House > Lights | Scenes | Devices`. Each is a tall tile with its
   colour, its icon and a summary, and opens a short list. Rooms are headings inside Lights. With three tiles
@@ -50,6 +84,7 @@ The owner's report, and what the hub held that day:
 Lights is first because the owner's everyday tasks are lights on and off, dimming and colours.
 
 **2. How does one light give both on/off and its settings?** Replaces decision 2 of the first design.
+Replaced in turn by the third design: a press opens the light's page.
 
 - **Chosen: press what you change.** One tile per light. A press on the tile turns it on or off. While the
   light is on and has settings, its value ("60%") is the next stop of the wheel, inside the same tile, and a
@@ -116,21 +151,23 @@ the tile round it takes the tap when the value is not a stop, and is 88 px tall.
 
 Counted from the House level with the outline on its first row, for the owner's house on 29 Dec 2026:
 one room with three lights and ten scenes, taking Corner light and TV lamp as on and Sunset Lamp as off.
-"After" assumes the three lights, their room and the scene Default have the label. The counts were worked
-out from the two pages' lists, not timed on the device. Lists loop below the House level, so
-the shorter way round is counted.
+The second and third designs assume the three lights, their room and the scene Default have the label, and
+nothing under Devices, so House holds one tile. The counts were worked out from the pages' lists, not timed
+on the device. Lists loop below the House level, so the shorter way round is counted.
 
-| Task | Before | After |
-|---|---|---|
-| All lights off | 10 clicks, 2 presses | 0 clicks, 2 presses |
-| TV lamp off | 10 clicks, 2 presses | 2 clicks, 2 presses |
-| Open TV lamp's Brightness | 10 clicks, 3 presses | 1 click, 3 presses |
-| Open Corner light's Colour | 14 clicks, 3 presses | 5 clicks, 3 presses |
-| Run the scene Default | 8 clicks, 2 presses | 1 click, 2 presses |
+| Task | First design | Second design | Third design |
+|---|---|---|---|
+| All lights off | 10 clicks, 2 presses | 0 clicks, 2 presses | 0 clicks, 3 presses |
+| TV lamp off | 10 clicks, 2 presses | 2 clicks, 2 presses | 1 click, 3 presses |
+| Reach TV lamp's Brightness | 10 clicks, 3 presses | 1 click, 3 presses | 1 click, 2 presses |
+| Reach Corner light's Colour | 14 clicks, 3 presses | 5 clicks, 3 presses | 1 click, 2 presses, 1 tap |
+| Run the scene Default | 8 clicks, 2 presses | 1 click, 2 presses | 1 click, 1 press |
 
-Before, eight of the clicks in every row were the walk past the scenes with no area to reach the room.
-After, a light that is on has two stops and a light that is off has one, so the counts for one lamp change
-by a click or two with what is on.
+In the first design, eight of the clicks in every row were the walk past the scenes with no area to reach
+the room. In the second, a light that is on had two stops and a light that is off had one, so the counts
+for one lamp changed by a click or two with what was on. In the third every light is one stop, so the
+counts depend only on where the lamp is in the list; on/off costs a press more, and a setting a press less.
+With a tile under Devices, the scene is one click further.
 
 ### Not built
 

@@ -75,13 +75,13 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
   spoken on the R1. A press in another app opens it. See [Penguin Frog](#penguin-frog-home-assistant).
 - **Home deck** (this fork): the home screen is a deck of pages that the wheel flips: the clock, Penguin Frog,
-  then the **House** page (the app `rooms`), which holds what Home Assistant has, by kind: Lights, Scenes
-  and Devices. A press opens one. Inside, a press turns a light or switch on or off, or runs a scene. While
-  a light is on, its value ("60%") is the next stop of the wheel: a press there opens its brightness, warmth
-  and colour, each on a screen of its own where the wheel changes the value. Only what has the label
-  `expose-to-r1` in Home Assistant shows. A double press goes back a level. Past a page's end the wheel
-  flips on; past the last page it opens the app menu. Hold the button to talk to Penguin Frog from any
-  page. See [The home deck and Rooms](#the-home-deck-and-rooms).
+  **House** and **Shortcuts**. House holds the lights and switches from Home Assistant: a press opens a
+  light's page, where the side button is Power and the wheel changes its brightness, warmth or colour.
+  Shortcuts runs scenes, scripts and buttons at a press. Tiles show the icons set in Home Assistant, drawn
+  as pixels. Only what has the label `expose-to-r1` in Home Assistant shows. A double press goes back a
+  level. Past a page's end the wheel flips on; past the last page it opens the app menu. Hold the button to
+  talk to Penguin Frog from any page. See
+  [The home deck: House and Shortcuts](#the-home-deck-house-and-shortcuts).
 - **Compass**: pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
   from walking: the GPS course, or the line between two GPS fixes far enough apart for their error (about
@@ -277,77 +277,87 @@ To test without Home Assistant: `python3 tools/fake-ha.py`, `adb reverse tcp:812
 `HA_URL=http://localhost:8123 HA_TOKEN=test ./ha-setup.sh`. It plays your own recording back, which checks
 the button, the microphone and the speaker.
 
-#### The home deck and Rooms
+#### The home deck: House and Shortcuts
 
 | On the home screen | What it does |
 |---|---|
-| Turn the wheel | Acts on what is outlined. In a list it moves the outline; on an open setting it changes the value. Past the end of a deck page: the next page. Past the last page: the app menu |
-| Press | Does what the outlined thing says: a notification opens, Lights, Scenes or Devices opens, a light or switch turns on or off, a scene runs, a light's value opens its settings, an open setting closes. On the clock with nothing selected: Penguin Frog |
+| Turn the wheel | Acts on what is outlined. In a list it moves the outline; on a light's page it changes the setting that is showing. Past the end of a deck page: the next page. Past the last page: the app menu |
+| Press | Does what the outlined thing says: a notification opens, Lights or Devices opens, a light's page opens, a switch turns on or off, a shortcut runs. On a light's page: Power. On the clock with nothing selected: Penguin Frog |
 | Double press | Back: up one level. From the top of a page: the clock |
 | Triple press | Sleep, as everywhere |
 | Hold | Talk to Penguin Frog. The microphone starts when the hold is recognised (0.35 s): a tick, a short tone, and he comes to the front. After his answer the page you were on comes back |
 
 No action needs the wheel and the button together.
 
-The **House** page shows what Home Assistant has, by kind, in four levels:
+Two pages of the deck hold what Home Assistant has. **House** is the lights and switches, in three levels.
+**Shortcuts** is one list of things to run: scenes, scripts and buttons.
 
 <p align="center">
-  <img src="docs/screens/house.png" alt="The House page: Lights, Scenes and Devices" width="240">
-  <img src="docs/screens/house-lights.png" alt="Lights: a light that is on, with its value, and two things that are off" width="240">
+  <img src="docs/screens/house.png" alt="The House page: Lights and Devices" width="200">
+  <img src="docs/screens/house-lights.png" alt="Lights: a lamp that is on, with its own icon, and two things that are off" width="200">
+  <img src="docs/screens/house-light.png" alt="A light's page: Power, three tabs, and Brightness at 60%" width="200">
+  <img src="docs/screens/shortcuts.png" alt="Shortcuts: scenes, a script and a button" width="200">
 </p>
 
 | Level | Shows | The wheel | A press |
 |---|---|---|---|
-| House | Up to three tall tiles: **Lights**, **Scenes** and **Devices**. Lights and Devices say how many are on; Scenes says how many there are. One with nothing in it is left out | Moves the outline. Past the first or last tile it flips the deck | Opens it |
-| Lights, Scenes or Devices | Lights: **All lights**, then each room's lights and switches, under the room's name when there is more than one room. Scenes: each [scene](https://www.home-assistant.io/integrations/scene/), by name. Devices: switches that are one named part of a device. A light's tile holds its value, such as "60%" | Moves the outline. While a light is on, its value is a stop of its own. The list loops | On a tile: turns it on or off, or runs the scene. On a light's value: opens the light's settings, with the outline on Brightness |
-| Light settings | Power, then what the light offers: Brightness, Warmth, Colour | Moves the outline. The list loops | Power turns the light on or off. Another row opens that setting |
-| Open setting | One value on the whole screen, and a scale that shows where it is | Changes the value, and the light follows | Closes it |
+| House | Two tall tiles: **Lights** and **Devices**, each saying how many are on. One with nothing in it is left out | Moves the outline. Past the first or last tile it flips the deck | Opens it |
+| Lights or Devices | Lights: **All lights**, then each room's lights and switches, under the room's name when there is more than one room. Devices: switches that are one named part of a device. A light's tile says its brightness, such as "60%", and ends in `›` | Moves the outline. The list loops | A light: opens its page. A switch, or a light that can only be on or off: turns it on or off |
+| A light's page | A **Power** button, and under it one of Brightness, Warmth or Colour, chosen with tabs | Changes the setting that is showing, and the light follows | Power: turns the light on or off |
+| Shortcuts | Each [scene](https://www.home-assistant.io/integrations/scene/), [script](https://www.home-assistant.io/integrations/script/) and button, by name, under a heading for its kind when there is more than one kind | Moves the outline. Past the first or last row it flips the deck | Runs or presses it. Its tile says "done" for three seconds |
 
-Colour says the kind: lights are orange, scenes pink, devices and plain switches teal. A fill says it is
+Colour says the kind: lights are orange, shortcuts pink, devices and plain switches teal. A fill says it is
 on: what is on is a solid tile that stands up on a hard shadow, and what is off is a plain line with a thin
-rule under it. A light's bulb is an outline when it is off and solid with rays when it is on. The state is
-always a word or a number too.
+rule under it. The state is always a word or a number too. A tile that opens a page ends in `›`; a tile
+that acts at a press does not.
+
+**A light's page.** The tabs are chosen by touch: tap Brightness, Warmth or Colour, and the wheel then
+changes that one. A tab shows only if the light offers it, and the page always opens on Brightness. A press
+of the side button is always Power, so the outline stays on the Power button, and the marker on the scale
+shows what the wheel changes. Opening the page changes nothing: the light changes when the wheel turns, or
+at a press. One click of the wheel is 10% of brightness (down to 0, which turns the light off), a tenth of
+the light's range of whites for warmth (up is cooler), or 15° of hue at full saturation for colour.
+Brightness and warmth stop at their ends; colour goes round. `−` and `+` do the same by touch.
 
 The line above the title names the levels above. Tap a name to jump to it. A tap on the title bar goes up
 one level, and so does a swipe to the right, as a double press does. On the home deck the swipe can start
 anywhere on the screen; in other apps it starts at the left edge, so their own sideways gestures keep
-working. After more than two minutes away, the page starts again at the House level.
+working. After more than two minutes away, House starts again at its first level.
 
 ##### Everyday use
 
-Each of these starts on the House page, with the outline on **Lights**.
+Each of these starts on House, with the outline on **Lights**.
 
 | To do this | Do this |
 |---|---|
-| Turn every light off | Press to open Lights. **All lights** is outlined: press |
-| Turn one lamp on or off | Press to open Lights, turn the wheel to the lamp, press |
-| Dim a lamp that is on | Turn the wheel one click past the lamp's tile, onto its "60%", and press. Brightness is outlined: press, then turn the wheel. Press when done |
-| Change a lamp's warmth or colour | As for dimming, but turn to **Warmth** or **Colour** before the second press |
-| Run a scene | One click down to **Scenes**, press, turn to the scene, press. Its tile says "done" |
+| Turn every light off | Press to open Lights. **All lights** is outlined: press to open it, and press again for Power |
+| Turn one lamp on or off | Press to open Lights, turn the wheel to the lamp, press to open it, and press again for Power |
+| Dim a lamp | Open the lamp as above, and turn the wheel |
+| Change a lamp's warmth or colour | Open the lamp, tap **Warmth** or **Colour**, and turn the wheel |
+| Run a scene or a script | Turn the wheel past the last tile to flip to Shortcuts, turn to the one you want, press |
 | Go back | Double press, swipe to the right, or tap the title bar |
 | Say it instead | Hold the side button from any level, wait for the tone, and speak |
 
-Lists below the House page go round, so the last row is one click up from the first. Opening a level or a
-setting changes nothing in the house: only a press on a tile, or a turn of the wheel on an open setting, does.
+Lists below the first level go round, so the last row is one click up from the first.
 
-The page before this one listed everything by room, with a second box on every light. For a house with
-one room of three lights and ten scenes, counted from the first level:
+The first version of this page listed everything by room, with a second box on every light. For a house
+with one room of three lights and ten scenes, counted from the first level:
 
-| Task | Before | Now |
+| Task | First version | Now |
 |---|---|---|
-| All lights off | 10 clicks, 2 presses | 0 clicks, 2 presses |
-| One lamp off | 10 clicks, 2 presses | 2 clicks, 2 presses |
-| Open a lamp's Brightness | 10 clicks, 3 presses | 1 click, 3 presses |
-| Open a lamp's Colour | 14 clicks, 3 presses | 5 clicks, 3 presses |
-| Run a scene | 8 clicks, 2 presses | 1 click, 2 presses |
+| All lights off | 10 clicks, 2 presses | 0 clicks, 3 presses |
+| One lamp off | 10 clicks, 2 presses | 1 click, 3 presses |
+| Dim a lamp | 10 clicks and 3 presses, then the wheel | 1 click and 2 presses, then the wheel |
+| Change a lamp's colour | 14 clicks and 3 presses, then the wheel | 1 click, 2 presses and a tap, then the wheel |
+| Run a scene | 8 clicks, 2 presses | 1 click, 1 press |
 
-The counts were worked out from the two pages' lists, not timed on the device. What they assume is in
+The counts were worked out from the pages' lists, not timed on the device. What they assume is in
 [docs/rooms-design.md](docs/rooms-design.md#wheel-clicks-and-presses-before-and-after).
 
 ##### Choosing what shows
 
 Only what has the [label](https://www.home-assistant.io/docs/organizing/labels/) `expose-to-r1` in Home
-Assistant is listed. Until something has it, the page says "Nothing to show yet" and names the label. To
+Assistant is listed. Until something has it, each page says "Nothing to show yet" and names the label. To
 put things on the R1, in Home Assistant:
 
 1. **Create the label.** Go to **Settings → Areas, labels & zones**, open the **Labels** tab, select
@@ -357,9 +367,10 @@ put things on the R1, in Home Assistant:
 3. **Label the lights and switches.** In **Settings → Devices & services**, open the **Entities** tab,
    select **Enter selection mode**, select the ones you want, then **Add label**. A label on a device covers
    its lights and switches too.
-4. **Label the scenes.** In **Settings → Automations & scenes**, open the **Scenes** tab and do the same.
-5. **Look on the R1.** Flip away from the House page and back. A label change shows the next time the page
-   comes to the front.
+4. **Label the shortcuts.** In **Settings → Automations & scenes**, open the **Scenes** or **Scripts** tab
+   and do the same. A button, or an `input_button` helper, is labelled as in step 3.
+5. **Look on the R1.** Flip to the clock, wait a moment, and flip back. A label change shows the next time
+   a page starts watching the house.
 
 The menu names are from Home Assistant's [labels](https://www.home-assistant.io/docs/organizing/labels/) and
 [areas](https://www.home-assistant.io/docs/organizing/areas/) pages, checked against 2026.12. To take
@@ -368,14 +379,19 @@ something off the R1, remove its label. The rules:
 - A light or switch shows when it has the label (on itself or on its device) and its room
   ([area](https://www.home-assistant.io/docs/organizing/areas/)) has it too. A room's label only allows the
   room: it shows nothing by itself.
-- A scene needs only its own label, because scenes are listed together and not in a room.
+- A shortcut is a scene, a script, a `button` or an `input_button` with the label **on itself**. It needs no
+  room. A label on a device does not make the device's buttons shortcuts: a picture frame labelled for its
+  "Pause slideshow" switch does not offer its "Reboot" button.
+- An automation cannot be started directly. To run one from the R1, make an `input_button` helper, have the
+  automation start when it is pressed, and label the helper. The automation's own conditions then still
+  apply.
 - A row under Devices follows the light and switch rule.
 - The label is matched by its Home Assistant ID, `expose_to_r1`, so "expose-to-r1" and "Expose to R1" both
   work.
-- With nothing to show, the page says so and names the label. It also says how many labelled lights or
-  switches are in a room without the label.
-- A label change shows the next time the page comes to the front, or when a light, switch or scene changes.
-  If you remove a label while the page is open, that thing can still be switched until then.
+- With nothing to show, House also says how many labelled lights or switches are in a room without the
+  label.
+- If you remove a label while a page is open, that thing can still be used until the page next starts
+  watching the house.
 
 Hidden entities are left out, label or not, and so are a device's settings (entity category "config" or
 "diagnostic", such as a voice satellite's mute switch).
@@ -385,89 +401,100 @@ itself, such as a smart plug, is listed under Lights with its room, with a teal 
 strip has a name of its own in Home Assistant, so it goes under Devices too.
 Lights that Home Assistant combines into a [light group](https://www.home-assistant.io/integrations/group/)
 show as the group's one tile, and the bulbs in it need no label. With two or more lights, **All lights** is
-the first row of Lights, for the whole house: a press turns them all off if any is on, and on otherwise. Its
-value says how many are on ("2 of 4") and opens settings that change the lights that are on.
+the first row of Lights, for the whole house. It says how many are on ("2 of 4"), and its page works like a
+light's: Power turns them all off if any is on, and on otherwise; the wheel changes the lights that are on.
+
+##### Icons
+
+A tile shows the icon set for that light, switch or shortcut in Home Assistant, drawn as pixels: the
+icon's 24 x 24 grid with every cell fully on or off, at twice the size. Without one it shows the page's own
+bulb, bolt or sparkle. To set an icon in Home Assistant:
+
+- **A scene or a script:** open it under **Settings → Automations & scenes**, then **Menu → Rename**, which
+  has the icon ([scenes](https://www.home-assistant.io/docs/scene/editor/),
+  [scripts](https://www.home-assistant.io/docs/scripts/editor/)).
+- **A light or a switch:** **Settings → Devices & services → Entities**, select it, then **Settings**. The
+  icon field is in that dialog. Home Assistant's
+  [page on it](https://www.home-assistant.io/docs/configuration/customizing-devices/) names the dialog and
+  not the field.
+
+The whole [Material Design Icons](https://pictogrammers.com/library/mdi/) set, 7,447 icons, is inside the
+app (`app/src/main/assets/ui/mdi.json`), so any icon works with no internet and no rebuild. Icons from
+another set than `mdi:` show the page's own icon.
 
 ##### Things to try
 
-After a change to `apps/rooms/index.html` or its `manifest.json`, send it with `./push-app.sh rooms` and go
-back to the home screen. No rebuild is needed.
+After a change to the files in `apps/rooms` or `apps/shortcuts`, send it with `./push-app.sh rooms` and go
+back to the home screen. No rebuild is needed. The two pages share their style and code,
+`apps/rooms/house.css` and `apps/rooms/house.js`, so `rooms` is the one to send for either.
 
-- **A press that opens the light.** `LIGHT_PRESS` at the top of `apps/rooms/index.html` is `'toggle'`: a
-  press turns a light on or off, as described above. Set it to `'open'` and a press opens the light's
-  settings with the outline on Power, and the value in the tile is only a word. On/off then takes two
-  presses, and every light is one stop of the wheel, on or off.
-- **Your own colours.** The kinds' colours are the first lines of the page's style: `--orange` for lights,
-  `--pink` for scenes, `--teal` for devices, `--purple` for the shadow. The lines under them give each
+- **Give each lamp its own icon.** Pick one in Home Assistant, as above, and it shows on the R1 the next
+  time the page starts watching.
+- **The frame from the R1.** Label a script such as "Frame: next picture" and it is a row in Shortcuts.
+- **A button for an automation.** Make an `input_button` helper, start an automation from it, label it.
+- **Your own colours.** The kinds' colours are the first lines of `house.css`: `--orange` for lights,
+  `--pink` for shortcuts, `--teal` for devices, `--purple` for the shadow. The lines under them give each
   kind its dim colour, `--kd`, for the rule under what is off. Text on a fill is black, so keep the fills
   light: the three there now are 6.9:1 or better against black.
 - **Fewer scenes.** Every labelled scene is a row. Label only the ones you run from the R1, and leave a
-  lamp's colour presets to the lamp's own Colour setting.
-- **Every light at once.** With two or more lights, **All lights** is the first row. Its value ("2 of 4")
-  opens Brightness, Warmth and Colour for the lights that are on, together.
+  lamp's colour presets to the lamp's own Colour tab.
 - **Hand it to someone else.** Ask a person who has not seen the page to turn off one lamp, with no
   instructions, and watch where they stop. It is the quickest test of whether the page explains itself.
-- **The name in the app menu.** The page's first level is titled House, and the app menu still lists it as
-  Rooms. The menu's name is `"name"` in `apps/rooms/manifest.json`.
 
-Rough edges to know about: a light's value box is 60 px tall, under the 76 px this launcher uses for touch
-targets, so it is easy to reach with the wheel and a small target for a finger. The tile round it is full
-size.
-
-On an open setting one click of the wheel is 10% of brightness (down to 0, which turns the light off), a
-tenth of the light's range of whites for warmth (up is cooler), or 15° of hue at full saturation for colour.
-Brightness and warmth stop at their ends; colour goes round. Opening a setting changes nothing: the light
-changes when the wheel turns.
+##### How it works, and its limits
 
 A row shows what you asked for at once and keeps it until Home Assistant reports the same, or three seconds
-pass. A scene's row says "done" for three seconds after a press. If Home Assistant refuses or does not
-answer, the row says "no answer".
+pass. If Home Assistant refuses or does not answer, the row says "no answer".
 
-While the House page is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
-as it happens; it closes when you flip away or the screen goes off.
+While House or Shortcuts is in front the launcher holds one WebSocket connection to Home Assistant and gets
+every change as it happens. A flip between the two keeps the connection; it closes half a second after you
+flip away from both, or the screen goes off. A new connection takes about two and a half seconds on the R1
+to list the house. A press made before the list has come is held and sent when it arrives.
 
-A page can only turn on or off the lights and switches in that list, give a light a brightness, a colour
-temperature or a hue and saturation, and run the scenes in that list; the launcher checks each value's range. The address and the token stay in the
-native part of the launcher, as for Penguin Frog.
+A page can only: turn on or off the lights and switches in that list; give a light a brightness, a colour
+temperature or a hue and saturation; run the scenes and scripts in that list; and press its buttons. The
+launcher checks each value's range and sends a script or a button no data. The address and the token stay
+in the native part of the launcher, as for Penguin Frog.
 
 To change the deck, edit `DECK` in `app/src/main/assets/home/index.html` (folder names from `apps/`) and
 rebuild. A page of the deck is an ordinary mini-app that calls `r1.deck('next' | 'prev')` when the wheel passes
 its ends, and has `"deck": true` in its manifest so the app menu opens it in the deck. The deck sends `back`
 to the page in front first: a page that used it sets `handled` on the event, and otherwise the clock comes
-back. To restyle the House page, edit `apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms`
-and go back to the home screen. Why it works this way, and how other kinds of device and scenes are meant to fit,
-is in [docs/rooms-design.md](docs/rooms-design.md). The rules to keep when adding a page or a feature for this
-device are in [docs/designing-for-the-r1.md](docs/designing-for-the-r1.md).
+back. The app menu's names are `"name"` in each `manifest.json`: House is the folder `apps/rooms`.
+After `build-install.sh`, an R1 that already has the apps keeps its own copies of them (the launcher never
+overwrites an app that is there), so send `rooms` and `shortcuts` again with `push-app.sh`. `./dev.sh rooms`
+serves House from the Mac; Shortcuts there is `index.html?shortcuts`, and Home Assistant's icons are not
+served by it. Why the pages work this way is in [docs/rooms-design.md](docs/rooms-design.md) and
+[docs/light-page-icons-shortcuts-design.md](docs/light-page-icons-shortcuts-design.md). The rules to keep
+when adding a page or a feature for this device are in
+[docs/designing-for-the-r1.md](docs/designing-for-the-r1.md).
 
 `tools/deck-check.sh` turns the real wheel device over USB and checks which page comes to the front; it never
-presses. `tools/button-check.sh` presses the real side button over USB, away from Rooms, and checks that two
-presses go back and three sleep. `node tools/r1-eval.mjs '<expression>'` runs JavaScript in the launcher's
-page on the R1, to look at what a page holds. Opening `apps/rooms/index.html#check` runs the page's own
-checks and never connects to the house.
+presses. `tools/button-check.sh` presses the real side button over USB, away from House and Shortcuts, and
+checks that two presses go back and three sleep. `node tools/r1-eval.mjs '<expression>'` runs JavaScript in
+the launcher's page on the R1, to look at what a page holds. Opening `apps/rooms/index.html#check` runs the
+pages' own checks and never connects to the house.
 
-Limits: the House page has lights, switches and scenes only (no scripts, covers, fans or media players).
-Every scene is its own row: label only the scenes you want on the R1. A press is sent 0.3
-seconds after the button is let go, because it may be the first of two. Penguin Frog can miss what is said
-in the first third of a second of a hold: wait for the tone. A lamp may report a slightly different white or
-hue than the one asked for.
+Limits: lights, switches, scenes, scripts and buttons only (no covers, fans or media players). A script
+that needs fields runs without them. Warmth and Colour on a light's page are reached by touch only, or by
+asking Penguin Frog. A press is sent 0.3 seconds after the button is let go, because it may be the first of
+two. Penguin Frog can miss what is said in the first third of a second of a hold: wait for the tone. A lamp
+may report a slightly different white or hue than the one asked for.
 
-Tried on an R1 on 2026-12-29, with nothing labelled on the hub yet: the page showed its hint; the launcher
-refused a command for a light without the label, and the light did not change; the page's own checks passed;
-`tools/deck-check.sh` passed. The House level, Lights, a light's value, its settings, a press and a double
-press were tried with the real wheel and side button on the page's sample house, with the commands recorded
-instead of sent.
-Not tried yet: the page with real labelled rooms, lights and scenes, a real light followed through a change,
-a real scene run, a press on a row under Devices, and a spoken command after the tone.
+Tried on an R1 on 2026-12-29, against a hub with one room, three lights and one scene labelled:
 
-The WebView that CipherOS 7.0 ships (133) stopped the launcher once, right after an install, with
-"Detected dangling raw_ptr" on its network thread while one page load was cut short by another. Ten tries
-to repeat it did not. The launcher starts again by itself and the side button service stays on, but after a
-crash Android may forget that it is the home app and ask which one to use: choose **R1 Launcher**, then
-**Always** (or run `adb shell cmd package set-home-activity dev.andrea.r1launcher/.MainActivity`).
+- House, Lights and Shortcuts listed them, with the icons set in Home Assistant drawn as pixels.
+- A light's page, by the real wheel, side button and a tap on a tab, with the commands recorded instead of
+  sent: opening sent nothing, a turn sent brightness, a press sent off, a tap on Warmth sent nothing and the
+  next turn sent a colour temperature.
+- A press right after a flip to Shortcuts went out 51 ms later. Before the connection was kept across the
+  flip, it waited 2.4 s.
+- The launcher refused a command for a light and for a script without the label, and actions outside its
+  list, such as "turn off" for a scene.
+- The pages' own checks, and `tools/deck-check.sh` with the flip to Shortcuts and back.
 
-On CipherOS two things differ from the GSI: pick a WebView once with
-`adb shell cmd webviewupdate set-webview-implementation com.android.webview` (without it the launcher
-crashes at start), and the wheel arrives as volume keys, which the launcher now accepts.
+Not tried yet: a real light followed through a change, a real scene or script run from the R1, a `button`
+or `input_button` on a real hub, a press on a row under Devices, and a spoken command after the tone.
 
 ### 6. Connecting: USB cable
 
@@ -553,12 +580,12 @@ app/src/main/java/…/MainActivity.kt   WebView, bridge, menu, power menu, back 
 app/src/main/java/…/SideButton.kt      press / double / hold logic
 app/src/main/java/…/ButtonService.kt   accessibility service (side button everywhere, power actions)
 app/src/main/java/…/Assist.kt          Penguin Frog: one voice command through Home Assistant's Assist pipeline
-app/src/main/java/…/HomeAssistant.kt   House page: the labelled lights, switches and scenes, over Home Assistant's WebSocket API
+app/src/main/java/…/HomeAssistant.kt   House and Shortcuts: the labelled lights, switches, scenes, scripts and buttons, over Home Assistant's WebSocket API
 app/src/main/java/…/NotifService.kt    notification listener (+ demo mode)
 app/src/main/java/…/GmailWatcher.kt    Gmail over IMAP
 app/src/main/java/…/PhotoServer.kt     Wi-Fi photo page (http + https with a local CA)
 app/src/main/assets/                   home, r1.js, ui.css, fonts, icons, phone web gallery
-apps/                                  mini-apps (camera, rullino, notifiche, impostazioni, gmail, hello, pfrog, rooms)
+apps/                                  mini-apps (camera, rullino, notifiche, impostazioni, gmail, hello, pfrog, rooms = House, shortcuts)
 tools/                                 stand-in Home Assistant, deck check, page eval over USB
 *.sh                                   build, push, kiosk, button remap, live dev
 ```
@@ -601,6 +628,7 @@ image is included in this repository.
 - The Rabbit R1 community, whose experiments showed what the device can do.
 - **Press Start 2P** (CodeMan38) and **VT323** (Peter Hull), SIL Open Font License 1.1.
 - **Pixel Icon Library** by HackerNoon, CC BY 4.0.
+- **Material Design Icons** by Pictogrammers, Pictogrammers Free License: the icons picked in Home Assistant.
 - Built by Andrea Perato with Claude (Anthropic) for research, code and Figma-to-code.
 
 ## License
