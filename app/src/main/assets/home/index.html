@@ -108,14 +108,14 @@
   // microphone start, so a plain press never opens it. While the button is down the wheel is ignored.
   // To add a page: put its folder name (from apps/) in DECK and, inside it, call
   // r1.deck('next' | 'prev') when the wheel passes its ends.
-  const DECK = ['pfrog', 'rooms'];
+  const DECK = ['pfrog', 'rooms', 'shortcuts'];
   const TALK = DECK.indexOf('pfrog') + 1;   // the page that answers a held button
   const HOLD_MS = 350;                      // held longer is talk, shorter is a press (TAP_MS in apps/pfrog)
   const FLIP_REST_MS = 250;                 // after a flip the wheel rests, so one flick does not skip a page
   const RETURN_MS = 4000;                   // after his answer, back to the page the hold started on
 
   let page = 0, flippedAt = 0;              // page: 0 = the clock, n = DECK[n - 1]
-  const inner = {};                         // pages inside a deck page (Rooms: one per room): n -> { count, index }
+  const inner = {};                         // pages inside a deck page: n -> { count, index }
   const frames = DECK.map((id, i) => {
     const f = document.createElement('iframe');
     f.className = 'deckpage'; f.src = `/apps/${id}/index.html`;
@@ -171,7 +171,7 @@
   });
   r1.on('button', e => {
     clearTimeout(returnTimer);
-    const own = page > 0 && page !== TALK;              // a page that shows the button itself (Rooms)
+    const own = page > 0 && page !== TALK;              // a page that shows the button itself (House, Shortcuts)
     if (e.type === 'down') {
       downAt = Date.now(); from = page; talked = false;
       if (page !== TALK) back = page;

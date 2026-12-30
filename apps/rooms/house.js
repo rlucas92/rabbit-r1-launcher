@@ -5,22 +5,24 @@ const HUE_STEP = 15;          // degrees of colour for one click: 24 clicks go o
 const RETRY_MS = 5000;        // how often to try again while the house cannot be reached
 const SEND_MS = 200;          // a turn of the wheel is sent when the wheel has rested this long, so a spin is one command
 const PENDING_MS = 3000;      // after a command is sent, a row shows what was asked this long, or until the house agrees
-const REST_MS = 120000;       // back in front after this long away: start again on the House page
+const REST_MS = 120000;       // back in front after this long away: start again on the first level
 const TICK_MS = 8;            // vibration for a step of the wheel
 const TAP_MS = 15;            // for a press: once for on, twice for off
 const BUMP_MS = 40;           // the firmer one: the end of a range, or a list going round
-const LIGHTS = '+lights';     // the sections of the House page, as ids among the areas: no Home Assistant area id has a "+"
-const SCENES = '+scenes';
+const LIGHTS = '+lights';     // the sections, as ids among the areas: no Home Assistant area id has a "+"
 const DEVICES = '+devices';
-// what a press on a light's tile does. 'toggle': turns it on or off, and while it is on its value ("60%") is a
-// stop of its own that opens its settings. 'open': opens its settings with the outline on Power, and the value is only a word.
-let LIGHT_PRESS = 'toggle';
+const SHORTCUTS = '+shortcuts';
+// which deck page this is: 'house' (Lights and Devices) or 'shortcuts'. Shortcuts loads this script from ../rooms/,
+// and ?shortcuts opens it from the rooms folder alone. Only check() changes it
+let ROOT = document.documentElement.dataset.root || (location.search === '?shortcuts' ? 'shortcuts' : 'house');
 
 /** The word for a hue in degrees. The bands are as people name colours, so they are not equal: yellow is narrow, green is wide. */
 const hueWord = h => ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'][[15, 45, 75, 165, 200, 260, 290, 345].findIndex(end => h < end)] ?? 'red';
 const UI_ICONS = 'https://appassets.androidplatform.net/assets/ui/icons/';
+const HERE = document.currentScript.src;      // this script's address: the page's own icons are beside it, for Shortcuts too
 /** An icon's address for --px. The page's own are made absolute, because a relative url() in --px is read from ui.css. */
-const icon = name => `url("${name.startsWith('lightbulb') ? new URL(`icons/${name}.svg`, document.baseURI) : UI_ICONS + name + '.svg'}")`;
+const icon = name => `url("${name.startsWith('lightbulb') ? new URL(`icons/${name}.svg`, HERE) : UI_ICONS + name + '.svg'}")`;
+const NO_ICON = 'linear-gradient(transparent, transparent)';                            // --px for an icon that has not come yet
 const COLOUR_MODES = ['hs', 'rgb', 'xy', 'rgbw', 'rgbww'];                              // Home Assistant's colour modes that take a hue
 const WARM = [255, 147, 41], COOL = [201, 226, 255];                                    // the warmest and coolest white, drawn on the warmth scale
 
@@ -28,9 +30,11 @@ const WARM = [255, 147, 41], COOL = [201, 226, 255];                            
 let latest = null, problem = '', noArea = 0, areas = [], reported = {};
 const pending = {};           // entity id -> { want: { state, brightness, kelvin, hue }, until }: shown over the report until it agrees
 const noAnswer = new Set();   // entity ids whose last command was refused or not carried out: their row says "no answer"
-const doneUntil = {};         // scene id -> when its row stops saying "done"
+const doneUntil = {};         // shortcut id -> when its row stops saying "done"
 const hueAsked = {};          // the hue last asked of each light: a lamp reports a nearby one, and the next step goes on from what was asked
 let checkResult = '';
+// a new connection refuses commands until it has sent its first list: until then they are held here
+let awaiting = false, held = [], heldTimer = 0;
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 /** brightness in percent; a light that is on with no brightness (on/off only) counts as 100 */
@@ -62,21 +66,23 @@ function together(lights, what = 'bright') {
 }
 
 const room = id => areas.find(a => a.id === id);
-const SECTION_KIND = { [LIGHTS]: 'light', [SCENES]: 'scene', [DEVICES]: 'switch' };       // a section takes the colour and icon of this kind
-/** A section's rows, as shown: All lights when there are two or more lights, then each light and switch (or scene), in room order. */
+const SECTION_KIND = { [LIGHTS]: 'light', [DEVICES]: 'switch', [SHORTCUTS]: 'scene' };    // a section takes the colour and icon of this kind
+/** The section whose rows are open: one of House's, or Shortcuts' only one. */
+const section = () => room(path[1] || SHORTCUTS);
+/** A section's rows, as shown: All lights when there are two or more lights, then each light and switch (or shortcut), in room order. */
 function things(a, what) {
   if (!a) return [];
   const es = a.entities.map(shown).filter(e => KINDS[e.kind]);
   const lights = es.filter(e => e.kind === 'light');
   return [...(lights.length > 1 ? [together(lights, what)] : []), ...es];
 }
-const thing = (roomId, id) => things(room(roomId), path[3]).find(x => x.id === id);
-const onCount = a => a.entities.map(shown).filter(e => e.state === 'on').length;
+const thing = (roomId, id) => things(room(roomId), tab).find(x => x.id === id);
+// a script is "on" while it runs: only lights and switches count
+const onCount = a => a.entities.map(shown).filter(e => e.state === 'on' && !KINDS[e.kind]?.action).length;
 
 // ── kinds of device, and the types of setting they are made of. A kind says what its row says, what a
-// press does, and which settings it has. A setting is 'onoff', 'amount' (stops at two ends) or 'round'.
+// press does, and which settings it has. A setting is 'amount' (stops at two ends) or 'round'.
 // Later kinds (fans, blinds...) are added here.
-const POWER = { key: 'power', name: 'Power', type: 'onoff', says: onWord };
 const SETTINGS = {
   bright: { key: 'bright', name: 'Brightness', type: 'amount', step: stepBrightness,
     says: x => x.state === 'on' ? percent(x) + '%' : onWord(x),
@@ -95,13 +101,20 @@ const SETTINGS = {
     index: x => x.state === 'on' && x.kelvin == null && x.hue != null ? Math.round(x.hue / HUE_STEP) % (360 / HUE_STEP) : -1,
     end: () => 0 },
 };
-// icon: [off, on]; colour: the k- class of its rows
+/** A shortcut: never on, says "done" after a press, which sends action. head: its heading on Shortcuts. */
+const shortcut = (px, action, head) => ({ icon: [px, px], colour: 'scene', action, head, press: run, settings: () => [],
+  says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : '' });
+// icon: [off, on], used when Home Assistant has none set; colour: the k- class of its rows
 const KINDS = {
   light: { icon: ['lightbulb', 'lightbulb-solid'], colour: 'light', says: x => x.state !== 'on' ? onWord(x) : x.part || (x.dims ? percent(x) + '%' : 'on'), press: toggle,
     settings: x => ['bright', 'warmth', 'colour'].filter(w => can(x, w)).map(w => SETTINGS[w]) },
   switch: { icon: ['bolt', 'bolt'], colour: 'device', says: onWord, press: toggle, settings: () => [] },
-  scene: { icon: ['sparkle', 'sparkle'], colour: 'scene', says: x => x.state === 'unavailable' ? 'unavailable' : justRan(x) ? 'done' : '', press: runScene, settings: () => [] },
+  scene: shortcut('sparkle', 'turn_on', 'Scenes'),
+  script: shortcut('code', 'turn_on', 'Scripts'),
+  button: shortcut('bolt', 'press', 'Buttons'),
+  input_button: shortcut('bolt', 'press', 'Buttons'),
 };
+const HEADS = ['Scenes', 'Scripts', 'Buttons'];
 const lo = x => x.min_kelvin || 2000, hi = x => x.max_kelvin || 6500;
 
 // ── what one step of the wheel asks for. Pure, so the check below can test them.
@@ -161,16 +174,16 @@ function toggle(x) {
   paint();
 }
 
-/** A press on a scene: runs it, and its row says "done" for PENDING_MS. A scene has no state to wait for. */
-function runScene(x) {
+/** A press on a shortcut: runs or presses it, and its row says "done" for PENDING_MS. A shortcut has no state to wait for. */
+function run(x) {
   if (x.state === 'unavailable') return r1.vibrate(BUMP_MS);
   r1.vibrate(TAP_MS);
   noAnswer.delete(x.id);
-  doneUntil[x.id] = Date.now() + PENDING_MS;
-  setTimeout(paint, PENDING_MS + 50);
-  send([x], 'turn_on');
+  doneFor(x.id);
+  send([x], KINDS[x.kind].action);
   paint();
 }
+function doneFor(id) { doneUntil[id] = Date.now() + PENDING_MS; setTimeout(paint, PENDING_MS + 50); }
 const justRan = x => doneUntil[x.id] > Date.now();
 
 // ── asked values: a row shows what was asked at once, until the house reports it or PENDING_MS pass
@@ -196,20 +209,43 @@ function settle(id) {
 }
 let sendTimer = 0;
 function later(es, action, dataFor) { clearTimeout(sendTimer); sendTimer = setTimeout(() => send(es, action, dataFor), SEND_MS); }
-/** One command for each light or switch; dataFor gives a light its own values (its own range of whites). */
+/**
+ * One command for each light, switch or shortcut; dataFor gives a light its own values (its own range of whites).
+ * Sent at once, unless the connection has not sent its first list yet: then it is held until that list comes.
+ */
 async function send(es, action, dataFor = () => ({})) {
+  if (awaiting) {
+    if (!held.length) heldTimer = setTimeout(expireHeld, PENDING_MS);
+    held.push({ es, action, dataFor });
+    return;
+  }
   const answers = await Promise.all(es.map(e => r1.haSet(e.id, action, dataFor(e))));
   answers.forEach((r, i) => {
     if (!r.error) return;
-    noAnswer.add(es[i].id); delete pending[es[i].id]; delete doneUntil[es[i].id];
+    refused(es[i].id);
     console.log('rooms: ' + r.error);
   });
   if (answers.some(r => r.error)) paint();
 }
+function refused(id) { noAnswer.add(id); delete pending[id]; delete doneUntil[id]; }
 const failed = x => targets(x).some(e => noAnswer.has(e.id));
+/** Asks the launcher to watch the house; what is sent before its first list is held. */
+function watch() { awaiting = true; r1.haWatch(); }
+/** The held commands, taken out of the queue. */
+function takeHeld() { const h = held; held = []; clearTimeout(heldTimer); return h; }
+/** No list came in time, or an error did: the held commands are not sent, and their rows say "no answer". */
+function expireHeld() { takeHeld().forEach(c => c.es.forEach(e => refused(e.id))); paint(); }
 
 // the house: now, and again after every change
-r1.on('ha-areas', r => { latest = r; apply(); });
+r1.on('ha-areas', r => {
+  latest = r; awaiting = false;
+  if (r.error) expireHeld();
+  // what was held goes out now, and its rows show what was asked for PENDING_MS from now
+  const h = takeHeld();
+  h.forEach(c => c.es.forEach(e => { if (pending[e.id]) want(e, {}); if (doneUntil[e.id]) doneFor(e.id); }));
+  apply();
+  h.forEach(c => send(c.es, c.action, c.dataFor));
+});
 function apply() {
   const r = latest;
   problem = r.error || '';
@@ -221,53 +257,56 @@ function apply() {
       const combined = new Set(a.entities.flatMap(e => e.members || []));
       a.entities = a.entities.filter(e => !combined.has(e.id));
     }
-    // the House page by kind: every room's lights and plain switches, each with its room's name; every scene; and
-    // the devices' own switches (a satellite's "Timer ringing"). A section with nothing in it is left out.
-    areas = [
+    // House by kind: every room's lights and plain switches, each with its room's name, then the devices' own
+    // switches (a satellite's "Timer ringing"). Shortcuts: one section, by kind, each kind under its heading.
+    // A section with nothing in it is left out.
+    const shortcuts = (r.shortcuts || []).map(e => ({ ...e, head: KINDS[e.id.split('.')[0]]?.head }))
+      .sort((a, b) => HEADS.indexOf(a.head) - HEADS.indexOf(b.head) || a.name.localeCompare(b.name));
+    areas = (ROOT === 'shortcuts' ? [{ id: SHORTCUTS, name: 'Shortcuts', entities: shortcuts }] : [
       { id: LIGHTS, name: 'Lights', entities: areas.flatMap(a => a.entities.filter(e => !e.of_device).map(e => ({ ...e, room: a.name }))) },
-      { id: SCENES, name: 'Scenes', entities: r.scenes || [] },
       { id: DEVICES, name: 'Devices', entities: areas.flatMap(a => a.entities.filter(e => e.of_device)) },
-    ].filter(a => a.entities.length);
+    ]).filter(a => a.entities.length);
     reported = Object.fromEntries(areas.flatMap(a => a.entities).map(e => [e.id, e]));
     Object.keys(pending).forEach(settle);
-    // a room, light or setting that has gone: up to the level that is still there
-    if (path[1] && !room(path[1])) path = ['house'];
-    else if (path[2] && !thingNow()) path.length = 2;
-    else if (path[3] && !KINDS[thingNow().kind].settings(thingNow()).some(s => s.key === path[3])) path.length = 3;
+    // a section or light that has gone, or a light left with nothing to set: up to the level that is still there.
+    // A setting that has gone: the light's first
+    const x = thingNow(), settings = x ? KINDS[x.kind].settings(x) : [];
+    if (path[1] && !room(path[1])) path = [ROOT];
+    else if (path[2] && !settings.length) path.length = 2;
+    else if (path[2] && !settings.some(s => s.key === tab)) tab = settings[0].key;
   }
   draw();
 }
 
-// ── where you are. path: ['house'], then a room's id, then a row's id (an entity, or 'all'), then a setting's key.
-let path = ['house'], sel = 0, builtKey = '';
+// ── where you are. path: [ROOT], then a section's id, then a light's id (an entity, or 'all'): its page.
+// Shortcuts has its rows on its first level, and nothing below it.
+let path = [ROOT], sel = 0, builtKey = '', tab = 'bright';   // tab: the key of the setting a light's page shows
 const selOf = {};             // the outlined stop of each level, kept while you are below it: path joined -> index
 let stops = [];               // the open level's wheel stops, in order: { el, run }
 let rows = [];                // the open level's painters: each fills in its row's parts
 const here = () => path.join('/');
 const thingNow = () => thing(path[1], path[2]);
+const houseLevel = () => ROOT === 'house' && path.length === 1;     // House's tall tiles, one for each section
 
 function levelName(i) {
-  if (i === 0) return 'House';
+  if (i === 0) return ROOT === 'shortcuts' ? 'Shortcuts' : 'House';
   if (i === 1) return room(path[1])?.name || '';
-  if (i === 2) { const x = thingNow(); return x ? short(x.name, x.room) : ''; }
-  return SETTINGS[path[3]].name;
+  const x = thingNow(); return x ? short(x.name, x.room) : '';
 }
 /** What the open level's rows are made of. When it changes the rows are built again; otherwise they are only painted.
- * Never what is on: a report must not rebuild the rows, or the outline could land on another tile. */
+ * Never what is on, nor the tab: a report must not rebuild the rows, or the outline could land on another tile. */
 function levelKey() {
   const x = thingNow();
-  if (path.length === 1) return here() + ' ' + areas.map(a => a.id);
-  if (path.length === 2) return here() + ' ' + things(room(path[1])).map(x => x.id + x.room + KINDS[x.kind].settings(x).length);
-  if (path.length === 3) return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
-  return here();
+  if (houseLevel()) return here() + ' ' + areas.map(a => a.id);
+  if (path.length < 3) return here() + ' ' + things(section()).map(x => x.id + x.room + KINDS[x.kind].settings(x).length);
+  return here() + ' ' + KINDS[x.kind].settings(x).map(s => s.key);
 }
 
-/** Opens the level of id; at, when given, is the stop to outline there. */
-function openLevel(id, at) { selOf[here()] = sel; path.push(id); if (at != null) selOf[here()] = at; build(); r1.vibrate(TAP_MS); }
+function openLevel(id) { selOf[here()] = sel; path.push(id); build(); r1.vibrate(TAP_MS); }
 function up() { selOf[here()] = sel; path.pop(); build(); r1.vibrate(10); }
 function jump(level) { selOf[here()] = sel; path.length = level + 1; build(); r1.vibrate(10); }
-/** The House page, with the outline on stop at: Lights, Scenes, then Devices. */
-function house(at) { path = ['house']; selOf.house = at; build(); }
+/** The first level, with the outline on stop at (House: Lights, then Devices); past the last stop is the last. */
+function house(at) { path = [ROOT]; selOf[ROOT] = at; build(); }
 
 function moveTo(i) {
   stops[sel]?.el.classList.remove('sel', 'pressed');
@@ -276,12 +315,11 @@ function moveTo(i) {
   stops[sel]?.el.scrollIntoView({ block: 'nearest' });
 }
 
-/** Makes el a stop of the wheel. active() says whether the wheel stops on it now; only a light's value is ever not. */
-function stop(el, run, active = () => true) {
-  const i = stops.push({ el, run, active }) - 1;
-  // blur: in the desktop browser a focused button would take the space bar too. A tap on a value that is not
-  // a stop is a tap on its tile, the stop before it
-  el.onclick = e => { e.stopPropagation(); el.closest('button').blur(); const at = active() ? i : i - 1; moveTo(at); stops[at].run(); };
+/** Makes el a stop of the wheel. */
+function stop(el, run) {
+  const i = stops.push({ el, run }) - 1;
+  // blur: in the desktop browser a focused button would take the space bar too
+  el.onclick = e => { e.stopPropagation(); el.blur(); moveTo(i); run(); };
 }
 /** A tile: one stop of the wheel, with the kind's colour and icon. A tap on it is a press on it. go: it opens something, so it ends in ›. */
 function part(cls, run, { go = false, px = false } = {}) {
@@ -292,114 +330,143 @@ function part(cls, run, { go = false, px = false } = {}) {
   stop(b, run);
   return b;
 }
-/** The next stop that is active now, going dir (1 or -1) from i, or -1 when there is none. */
-function nextStop(i, dir) {
-  for (i += dir; i >= 0 && i < stops.length; i += dir) if (stops[i].active()) return i;
-  return -1;
-}
 /**
- * A row for a light, switch or scene: a press on its tile does what its kind says. A light's tile also holds
- * its value, which under 'toggle' is a stop while the light is on and opens its settings with the outline on
- * Brightness. The value is there from the start, so the row never changes its parts. now() gives it as shown now.
+ * A row for a light, switch or shortcut: one tile, one stop. A light with something to set opens its page; anything
+ * else does what its kind says at a press. now() gives it as shown now.
  */
 function thingRow(x, now, nameOf) {
-  const kind = KINDS[x.kind], light = x.kind === 'light', opens = light && LIGHT_PRESS === 'open';
-  const main = part('main k-' + kind.colour, () => opens ? openLevel(x.id, 0) : kind.press(now()), { go: opens, px: true });
-  let val = null;
-  const valActive = () => { const y = now(); return LIGHT_PRESS === 'toggle' && y.state === 'on' && kind.settings(y).length > 0; };
-  if (light) {
-    val = Object.assign(document.createElement('span'), { className: 'val' });
-    main.querySelector('.says').before(val);
-    stop(val, () => openLevel(x.id, 1), valActive);
-  }
+  const kind = KINDS[x.kind], opens = kind.settings(x).length > 0;
+  const main = part('main k-' + kind.colour, () => {
+    if (!opens) return kind.press(now());
+    tab = kind.settings(now())[0].key;
+    openLevel(x.id);
+  }, { go: opens, px: true });
   addRow([main], () => {
-    const x = now(), name = nameOf(x);
-    fill(main, name, light ? '' : kind.says(x), { on: x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x),
-      px: kind.icon[x.state === 'on' ? 1 : 0] });
-    if (x.kind !== 'scene') main.setAttribute('aria-pressed', x.state === 'on');
-    if (val) {
-      val.textContent = kind.says(x);
-      val.classList.toggle('idle', !valActive());
-      val.setAttribute('aria-label', name + ' settings');
-    }
+    const x = now();
+    fill(main, nameOf(x), kind.says(x), { on: !kind.action && x.state === 'on', away: x.state === 'unavailable', live: justRan(x), err: failed(x),
+      px: entityIcon(x) });
+    if (!opens && !kind.action) main.setAttribute('aria-pressed', x.state === 'on');
   });
 }
-function addRow(parts, paint) {
+function addRow(parts, paint, box = $('list')) {
   const row = document.createElement('div');
   row.className = 'row';
   row.append(...parts);
   // painted before it is on the page, so a new level shows at once instead of fading in its colours
   paint();
-  $('list').append(row);
+  box.append(row);
   rows.push(paint);
 }
-/** Fills in a tile: on fills it (for on/off things only), away dashes it, live shows the word in white. small: a line under the name; px: its icon. */
+/** Fills in a tile: on fills it (for on/off things only), away dashes it, live shows the word in white. small: a line under the name; px: its icon's address, or none yet. */
 function fill(b, name, word, { on = false, away = false, live = false, err = false, small = '', px = '' } = {}) {
   b.querySelector('.label').textContent = name;
   b.querySelector('small').textContent = small;
   b.querySelector('.word').textContent = word;
   b.querySelector('.err').textContent = err ? 'no answer' : '';
-  if (px) b.querySelector('.px')?.style.setProperty('--px', icon(px));
+  b.querySelector('.px')?.style.setProperty('--px', px || NO_ICON);
   b.classList.toggle('on', on);
   b.classList.toggle('away', away);
   b.classList.toggle('live', live);
 }
 
+// ── Home Assistant's icons (Material Design Icons), drawn as pixels: each cell of the 24 x 24 grid fully on or off,
+// shown at 48 px. ponytail: the whole set (2.7 MB) is read once to draw a few icons; split it by first letter if
+// that proves slow on the R1.
+let mdiPaths = null, mdiAsked = false;
+const mdiMade = new Map();    // icon name -> its address for --px
+/** The address for --px of an icon such as 'mdi:floor-lamp', or '' when the name is not one, the set has not come, or it has no such icon. */
+function mdiIcon(name) {
+  if (!/^mdi:[a-z0-9-]+$/.test(name || '')) return '';
+  if (!mdiPaths) {
+    // a failed fetch is not tried again until the page is loaded again
+    if (!mdiAsked) fetch(new URL('/assets/ui/mdi.json', location.origin)).then(r => r.json()).then(j => { mdiPaths = j; paint(); }).catch(() => {});
+    mdiAsked = true;
+    return '';
+  }
+  const n = name.slice(4);
+  if (!Object.hasOwn(mdiPaths, n)) return '';
+  if (!mdiMade.has(n)) mdiMade.set(n, `url("${pixels(mdiPaths[n])}")`);
+  return mdiMade.get(n);
+}
+/** A PNG data address of the SVG path d: a cell is on when at least 110 of 255 of it is covered. */
+function pixels(d) {
+  const grid = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }), g = grid.getContext('2d');
+  g.fill(new Path2D(d));
+  const img = g.getImageData(0, 0, 24, 24);
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] >= 110 ? 255 : 0;
+  g.putImageData(img, 0, 0);
+  const big = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }), b = big.getContext('2d');
+  b.imageSmoothingEnabled = false;
+  b.drawImage(grid, 0, 0, 48, 48);
+  return big.toDataURL();
+}
+/** An entity's icon: the one set in Home Assistant, or its kind's (a light's by whether it is on). */
+const entityIcon = x => mdiIcon(x.icon) || icon(KINDS[x.kind].icon[x.state === 'on' ? 1 : 0]);
+
 /** Builds the open level's rows and breadcrumbs from scratch. Only on a change of level, or of what the level is made of. */
 function build() {
   stops = []; rows = [];
   $('list').textContent = '';
-  const a = room(path[1]), x0 = thingNow();
-  document.body.className = 'k-' + (path.length === 1 ? 'house' : x0 ? KINDS[x0.kind].colour : KINDS[SECTION_KIND[a.id]].colour);
-  $('list').classList.toggle('house', path.length === 1);
+  $('power').textContent = '';
+  const x0 = thingNow();
+  document.body.className = 'k-' + (houseLevel() ? 'house' : x0 ? KINDS[x0.kind].colour : KINDS[SECTION_KIND[path[1] || SHORTCUTS]].colour);
+  $('list').classList.toggle('house', houseLevel());
   $('titlebar').classList.toggle('back', path.length > 1);
-  if (path.length === 1) {
+  if (houseLevel()) {
     areas.forEach(a => {
       const kind = KINDS[SECTION_KIND[a.id]];
       const b = part('main big k-' + kind.colour, () => openLevel(a.id), { go: true, px: true });
-      // a scene is never on: the Scenes tile says how many there are
       addRow([b], () => {
         const r = room(a.id), n = onCount(r);
-        fill(b, r.name, '', { on: n > 0, small: a.id === SCENES ? String(r.entities.length) : n ? n + ' on' : 'off', px: kind.icon[n > 0 ? 1 : 0] });
+        fill(b, r.name, '', { on: n > 0, small: n ? n + ' on' : 'off', px: icon(kind.icon[n > 0 ? 1 : 0]) });
       });
     });
   }
-  else if (path.length === 2) {
-    // a room's name above its rows, when more than one room has rows
-    const xs = things(a), heads = new Set(xs.map(x => x.room).filter(Boolean)).size > 1;
+  else if (path.length < 3) {
+    // a heading above its rows (a room's name, or a kind of shortcut), when more than one has rows
+    const head = x => x.head || x.room, xs = things(section()), heads = new Set(xs.map(head).filter(Boolean)).size > 1;
     xs.forEach((x, i) => {
-      if (heads && x.room && x.room !== xs[i - 1]?.room) $('list').append(Object.assign(document.createElement('div'), { className: 'head', textContent: x.room }));
-      thingRow(x, () => thing(a.id, x.id), x => short(x.name, x.room));
-    });
-  }
-  else if (path.length === 3) {
-    const kind = KINDS[x0.kind];
-    [POWER, ...kind.settings(x0)].forEach(s => {
-      const onoff = s.type === 'onoff';
-      const b = part('main k-' + kind.colour, () => onoff ? kind.press(thingNow()) : openLevel(s.key), { go: !onoff });
-      addRow([b], () => {
-        const x = thingNow();
-        fill(b, s.name, s.says(x), { on: onoff && x.state === 'on', away: x.state === 'unavailable', live: !onoff, err: failed(x) });
-        if (onoff) b.setAttribute('aria-pressed', x.state === 'on');
-      });
+      if (heads && head(x) && head(x) !== head(xs[i - 1] || {})) $('list').append(Object.assign(document.createElement('div'), { className: 'head', textContent: head(x) }));
+      thingRow(x, () => thing(path[1] || SHORTCUTS, x.id), x => short(x.name, x.room));
     });
   } else {
-    const s = SETTINGS[path[3]];
-    $('steps').textContent = '';
-    for (let i = 0; i < s.steps; i++) {
-      const seg = document.createElement('i');
-      seg.className = 'seg';
-      if (s.colour(i)) { seg.style.background = s.colour(i); seg.style.borderColor = s.colour(i); }
-      $('steps').append(seg);
-    }
-    $('value').setAttribute('aria-label', s.name);
-    $('value').setAttribute('aria-valuemax', s.steps - 1);
+    // a light's page: Power, the one stop; the tabs, by touch; then the visible setting, which the wheel changes
+    const kind = KINDS[x0.kind], b = part('main k-' + kind.colour, () => kind.press(thingNow()), { px: true });
+    addRow([b], () => {
+      const x = thingNow();
+      fill(b, 'Power', onWord(x), { on: x.state === 'on', away: x.state === 'unavailable', px: mdiIcon('mdi:power') });
+      b.setAttribute('aria-pressed', x.state === 'on');
+    }, $('power'));
+    const settings = kind.settings(x0);
+    $('tabs').textContent = '';
+    $('tabs').hidden = settings.length < 2;
+    settings.forEach(s => {
+      const t = Object.assign(document.createElement('button'), { className: 'tab', textContent: s.name });
+      t.setAttribute('role', 'tab');
+      t.dataset.key = s.key;
+      t.onclick = () => { t.blur(); tab = s.key; buildScale(); paint(); };
+      $('tabs').append(t);
+    });
+    buildScale();
   }
   buildCrumbs();
   builtKey = levelKey();
   sel = clamp(selOf[here()] ?? 0, 0, Math.max(0, stops.length - 1));
   paint();
   moveTo(sel);
+}
+/** The scale of the visible setting: one segment for each step. */
+function buildScale() {
+  const s = SETTINGS[tab];
+  $('steps').textContent = '';
+  for (let i = 0; i < s.steps; i++) {
+    const seg = document.createElement('i');
+    seg.className = 'seg';
+    if (s.colour(i)) { seg.style.background = s.colour(i); seg.style.borderColor = s.colour(i); }
+    $('steps').append(seg);
+  }
+  $('value').setAttribute('aria-label', s.name);
+  $('value').setAttribute('aria-valuemax', s.steps - 1);
 }
 
 /**
@@ -432,7 +499,8 @@ function noteText() {
   if (checkResult) return checkResult;
   if (!latest) return 'Looking for the house';
   if (problem) return problem;
-  if (!areas.length) return 'Nothing to show yet. In Home Assistant, add the label expose-to-r1 to a room, and to the lights and switches in it. A scene needs only its own label.'
+  if (!areas.length && ROOT === 'shortcuts') return 'Nothing to show yet. In Home Assistant, add the label expose-to-r1 to a scene, a script or a button.';
+  if (!areas.length) return 'Nothing to show yet. In Home Assistant, add the label expose-to-r1 to a room, and to the lights and switches in it.'
     + (noArea ? ` ${noArea} labelled ${noArea > 1 ? 'things are' : 'thing is'} in a room without the label.` : '');
   return '';
 }
@@ -442,22 +510,19 @@ function draw() { if (levelKey() !== builtKey) build(); else paint(); }
 
 /** Updates the text and classes of the open level's nodes. Creates no nodes. */
 function paint() {
-  const note = noteText(), open = path.length === 4;
+  const note = noteText(), open = path.length === 3;
   $('note').textContent = note;
   $('list').hidden = !!note || open;
   $('open').hidden = !!note || !open;
   $('title').textContent = levelName(path.length - 1);
-  const a = room(path[1]);
-  // how many are on, in the title bar of the House page and of a section; nothing when none is
-  const onNow = path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : path.length === 2 ? onCount(a) : 0;
+  // how many are on, in the title bar of the first level and of a section; nothing when none is
+  const onNow = path.length === 1 ? areas.reduce((n, a) => n + onCount(a), 0) : path.length === 2 ? onCount(section()) : 0;
   $('count').textContent = !note && onNow ? onNow + ' on' : '';
   rows.forEach(p => p());
   if (open && !note) paintOpen();
-  // a value that stopped being a stop (its light went off) hands the outline to its tile, the stop before it
-  if (stops[sel] && !stops[sel].active()) moveTo(sel - 1);
 }
 function paintOpen() {
-  const s = SETTINGS[path[3]], x = thingNow(), word = s.says(x), at = s.index(x), level = !s.colour(0);
+  const s = SETTINGS[tab], x = thingNow(), word = s.says(x), at = s.index(x), level = !s.colour(0);
   const end = s.type === 'amount' && x.state !== 'unavailable' ? s.end(x) : 0;
   $('value').textContent = word;
   $('value').classList.toggle('long', word.length > 8);
@@ -470,42 +535,41 @@ function paintOpen() {
   });
   $('minus').classList.toggle('end', end < 0);
   $('plus').classList.toggle('end', end > 0);
+  [...$('tabs').children].forEach(t => { t.classList.toggle('at', t.dataset.key === tab); t.setAttribute('aria-selected', t.dataset.key === tab); });
 }
 
-/** One step of the open setting: a tick, or a bump at an end. */
+/** One step of the visible setting: a tick, or a bump at an end. */
 function stepOpen(dir) {
-  r1.vibrate(SETTINGS[path[3]].step(thingNow(), dir) ? TICK_MS : BUMP_MS);
+  r1.vibrate(SETTINGS[tab].step(thingNow(), dir) ? TICK_MS : BUMP_MS);
   paint();
 }
 $('minus').onclick = () => stepOpen(-1);
 $('plus').onclick = () => stepOpen(1);
-$('done').onclick = () => { $('done').blur(); up(); };
-// a tap on the title bar, below the House page: up one level, as its box says
+// a tap on the title bar, below the first level: up one level, as its box says
 $('titlebar').onclick = () => { if (path.length > 1) up(); };
 
-// ── the inputs. The wheel acts on what is outlined: it moves in a list, it changes an open setting.
-// A press does what the outlined thing says.
+// ── the inputs. The wheel moves the outline in a list, and on a light's page changes the visible setting.
+// A press does what the outlined thing says: on a light's page that is Power.
 r1.on('wheel', e => {
   const dir = e.dir === 'down' ? 1 : -1;
   if (noteText()) { if (path.length === 1) r1.deck(dir > 0 ? 'next' : 'prev'); return; }
-  if (path.length === 4) return stepOpen(e.dir === 'up' ? 1 : -1);
-  const to = nextStop(sel, dir);
-  if (to >= 0) { moveTo(to); return r1.vibrate(TICK_MS); }
-  // the House page is a page of the deck: past its ends the deck flips. Every list below it goes round.
+  if (path.length === 3) return stepOpen(e.dir === 'up' ? 1 : -1);
+  const to = sel + dir;
+  if (to >= 0 && to < stops.length) { moveTo(to); return r1.vibrate(TICK_MS); }
+  // the first level is a page of the deck: past its ends the deck flips. Every list below it goes round.
   if (path.length === 1) return r1.deck(dir > 0 ? 'next' : 'prev');
   if (!stops.length) return;
-  moveTo(nextStop(dir > 0 ? -1 : stops.length, dir));
+  moveTo(dir > 0 ? 0 : stops.length - 1);
   r1.vibrate(BUMP_MS);
 });
-const pressable = () => path.length === 4 ? $('done') : stops[sel]?.el;
 const unpress = () => document.querySelectorAll('.pressed').forEach(el => el.classList.remove('pressed'));
 // "down" and "up" show the press at once: "press" itself comes about 0.3 s after the button is let go
 r1.on('button', e => {
-  if (e.type === 'down') pressable()?.classList.add('pressed');
+  if (e.type === 'down') stops[sel]?.el.classList.add('pressed');
   else if (e.type === 'up') unpress();
-  else if (e.type === 'press' && !noteText()) path.length === 4 ? up() : stops[sel]?.run();
+  else if (e.type === 'press' && !noteText()) stops[sel]?.run();
 });
-// a double press or a swipe to the right: up one level. On the House page the deck shows the clock.
+// a double press or a swipe to the right: up one level. On the first level the deck shows the clock.
 r1.on('back', e => {
   unpress();
   if (path.length > 1) { up(); if (e) e.handled = true; }
@@ -516,10 +580,10 @@ r1.on('back', e => {
  * Runs the checks of the logic that can break quietly, and writes "checks pass" or the first failure on
  * the screen. Commands go to a recorder, so the check never reaches the house.
  */
-function check() {
+async function check() {
   const sent = [];
   r1.haSet = async (id, action, data) => { sent.push([id, action, data]); return { ok: true }; };
-  r1.vibrate = r1.deck = () => {};
+  r1.vibrate = r1.deck = r1.haWatch = () => {};
   const ok = (cond, what) => { if (!cond) throw new Error(what); };
   try {
     ok(matches({ state: 'on', brightness: 153 }, { state: 'on', brightness: 163 }), '64% agrees with 60%');
@@ -528,7 +592,7 @@ function check() {
     ok(matches({ state: 'on', hue: 5 }, { state: 'on', hue: 350 }), 'a hue agrees across 0 degrees');
     ok(!matches({ state: 'on', kelvin: 2700 }, { state: 'on', kelvin: 2900 }), '2900K does not agree with 2700K');
 
-    const names = ['Rooms', 'Living room', 'Corner light'], labels = cs => cs.map(c => c.label).join(' › ');
+    const names = ['House', 'Living room', 'Corner light'], labels = cs => cs.map(c => c.label).join(' › ');
     ok(labels(collapse(names, () => true)) === names.join(' › '), 'breadcrumbs that fit are all shown');
     const cut = collapse(names, l => l.join(' › ').length <= 20);
     ok(labels(cut) === '… › Corner light' && cut[0].level === 1, 'the earliest breadcrumbs fold into …');
@@ -542,72 +606,106 @@ function check() {
     const house0 = () => ({ areas: [
       { id: 'den', name: 'Den', entities: [
         { id: 'light.a', name: 'Den lamp', state: 'off', dims: true, modes: ['brightness'] },
-        { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['brightness'] },
+        { id: 'light.b', name: 'Shelf', state: 'on', brightness: 255, dims: true, modes: ['color_temp', 'hs'], kelvin: 3000, min_kelvin: 2000, max_kelvin: 6500 },
+        { id: 'light.o', name: 'Ceiling', state: 'off', dims: false, modes: ['onoff'] },
         { id: 'switch.c', name: 'Fan', state: 'off' },
         { id: 'switch.e', name: 'Hub Timer ringing', state: 'off', of_device: true }] },
       { id: 'porch', name: 'Porch', entities: [{ id: 'light.p', name: 'Porch light', state: 'off', dims: true, modes: ['brightness'] }] }],
-      scenes: [{ id: 'scene.d', name: 'Evening', state: 'unknown' }] });
+      shortcuts: [{ id: 'scene.d', name: 'Evening', state: 'unknown' }, { id: 'button.r', name: 'Ring', state: 'unknown' },
+        { id: 'script.s', name: 'Next picture', state: 'off' }, { id: 'input_button.m', name: 'Movie night', state: 'unknown' }] });
     const wheel = dir => __r1emit('wheel', { dir }), buttons = () => [...$('list').querySelectorAll('button')];
+    const last = () => sent[sent.length - 1], wait = () => new Promise(res => setTimeout(res, SEND_MS + 50));
+    const reset = () => { Object.keys(pending).forEach(id => delete pending[id]); noAnswer.clear(); __r1emit('ha-areas', house0()); };
     latest = house0(); apply();
-    ok(areas.map(a => a.id).join() === [LIGHTS, SCENES, DEVICES].join() && stops.length === 3 && stops[0].el.textContent.includes('Lights'),
-      'Lights is the first row of the House page');
-    ok(stops[1].el.querySelector('small').textContent === '1', 'the Scenes row says how many scenes there are');
+    ok(areas.map(a => a.id).join() === [LIGHTS, DEVICES].join() && stops.length === 2 && stops[0].el.textContent.includes('Lights'),
+      'House has Lights first and Devices last, and no Scenes');
     ok(room(DEVICES).entities[0].id === 'switch.e' && !room(LIGHTS).entities.some(e => e.id === 'switch.e'),
       "a device's own switch is under Devices, the last row, and not in Lights");
 
-    stops[0].run();                                   // Lights: All lights, Den: lamp, Shelf, Fan, Porch: light
+    stops[0].run();                                   // Lights: All lights, Den: lamp, Shelf, Ceiling, Fan, Porch: light
     const heads = [...$('list').querySelectorAll('.head')];
     ok(heads.map(h => h.textContent).join() === 'Den,Porch' && !stops.some(s => s.el.classList.contains('head')), 'a room heading is not a stop');
-    const tile = name => stops.findIndex(s => s.el.classList.contains('part') && s.el.querySelector('.label').textContent === name);
-    const lamp = tile('lamp'), shelf = tile('Shelf'), porch = tile('light');
+    const tile = name => stops.findIndex(s => s.el.querySelector('.label').textContent === name);
+    const lamp = tile('lamp'), shelf = tile('Shelf'), ceiling = tile('Ceiling'), fan = tile('Fan'), porch = tile('light');
+    const word = i => stops[i].el.querySelector('.word').textContent;
     ok(lamp > 0 && shelf > 0 && porch > 0, 'a light is named without its room');
-    moveTo(lamp); wheel('down');
-    ok(sel === shelf, "the wheel passes an off light's value");
-    wheel('down');
-    ok(sel === shelf + 1 && stops[sel].el.classList.contains('val'), "and stops on an on light's");
-    stops[sel].run();
-    ok(path.join('/') === 'house/+lights/light.b' && sel === 1 && !sent.length, 'a press on the value opens settings with the outline on Brightness, and sends nothing');
-    stops[0].run(); up();                             // Power off, then back
-    ok(sent.length === 1 && sent[0][0] === 'light.b' && sent[0][1] === 'turn_off' && sel === shelf, "back from settings after Power off, the outline is on that light's tile");
+    moveTo(shelf); wheel('down');
+    ok(sel === shelf + 1, 'a light is one stop: one click from a light that is on to the next row');
 
     const before = buttons();
     moveTo(porch);
     latest.areas[0].entities[0].state = 'on'; latest.areas[0].entities[0].brightness = 128; apply();
     ok(sel === porch && buttons().every((b, i) => b === before[i]), 'a report that turns on a light above the outline leaves the outline on the same tile');
-    latest = house0(); apply();
-    stops[lamp + 1].el.click();                       // the off lamp's value
-    ok(sel === lamp && sent.length === 2 && sent[1][0] === 'light.a' && sent[1][1] === 'turn_on', 'a tap on a value that is not a stop presses its tile');
-    apply();                                          // the house still reports it off
+    reset();
+    stops[ceiling].el.click(); stops[fan].el.click();
+    ok(sent.length === 2 && sent[0].join() === 'light.o,turn_on,[object Object]' && sent[1][0] === 'switch.c' && sent[1][1] === 'turn_on'
+      && path.length === 2, 'a press on an on/off-only light, and on a switch, toggles it');
+    apply();                                          // the house still reports them off
     ok(buttons().length === before.length && buttons().every((b, i) => b === before[i]), 'a press and a report change the rows in place');
-    ok(stops[lamp].el.classList.contains('on') && stops[lamp + 1].el.textContent === '100%', 'the row shows what was asked');
-    stops[lamp + 1].run(); stops[1].run();            // the lamp's value, then Brightness
-    ok(path.join('/') === 'house/+lights/light.a/bright' && sent.length === 2, 'opening a setting sends nothing');
+    ok(stops[ceiling].el.classList.contains('on') && word(ceiling) === 'on', 'the row shows what was asked');
 
-    house(1); stops[1].run();                         // Scenes
-    const scenesBefore = buttons();
-    stops[0].run();
-    ok(sent.length === 3 && sent[2][0] === 'scene.d' && sent[2][1] === 'turn_on', 'a press inside Scenes runs the scene');
-    latest.scenes[0].state = new Date().toISOString(); apply();     // the house reports when it ran
-    ok(stops[0].el.textContent.includes('done') && !stops[0].el.hasAttribute('aria-pressed'), 'the scene says done');
-    ok(buttons().every((b, i) => b === scenesBefore[i]), 'a scene and its report change the rows in place');
+    stops[shelf].el.click();
+    const tabs = () => [...$('tabs').children];
+    ok(path.join('/') === 'house/+lights/light.b' && sent.length === 2, 'a press on a dimmable light opens its page and sends nothing');
+    ok(!$('open').hidden && stops.length === 1 && stops[0].el.querySelector('.label').textContent === 'Power' && word(0) === 'on'
+      && !$('tabs').hidden && tabs().map(t => t.textContent).join() === 'Brightness,Warmth,Colour'
+      && $('tabs').querySelector('.at').textContent === 'Brightness' && $('value').textContent === '100%',
+      'the page shows Power, the tabs the light offers, and Brightness');
+    wheel('down'); await wait();
+    ok(last()[0] === 'light.b' && last()[1] === 'turn_on' && last()[2].brightness_pct === 90, 'on the page a wheel step sends brightness');
+    __r1emit('button', { type: 'press' });
+    ok(last()[0] === 'light.b' && last()[1] === 'turn_off', 'on the page a press turns off a light that is on');
+    let n = sent.length;
+    tabs()[1].click();
+    ok(tab === 'warmth' && $('tabs').querySelector('.at').textContent === 'Warmth' && $('value').getAttribute('aria-label') === 'Warmth'
+      && sent.length === n, 'a tap on Warmth shows Warmth and sends nothing');
+    wheel('up'); await wait();
+    ok(sent.length === n + 1 && last()[0] === 'light.b' && last()[2].color_temp_kelvin > 3000, 'and the next wheel step sends color_temp_kelvin');
+    latest = house0(); latest.areas[0].entities[1].modes = ['hs']; apply();
+    ok(path.length === 3 && tab === 'bright' && tabs().length === 2 && $('value').getAttribute('aria-label') === 'Brightness',
+      'a report that removes the visible setting falls back to the first tab');
+    Object.assign(latest.areas[0].entities[1], { dims: false, modes: ['onoff'] }); apply();
+    ok(path.join('/') === 'house/+lights' && sel === shelf && !stops[shelf].el.querySelector('.go'),
+      'a report that leaves the open light with no settings goes up to the list, where it toggles');
 
-    latest = { areas: [], scenes: [], noArea: 2 }; apply();
+    reset(); watch(); n = sent.length;
+    stops[fan].el.click();
+    ok(sent.length === n && word(fan) === 'on', 'a press before the first list is held, and the row shows what was asked');
+    __r1emit('ha-areas', house0());
+    ok(sent.length === n + 1 && last()[0] === 'switch.c' && last()[1] === 'turn_on', 'and goes out when the list arrives');
+    watch(); stops[fan].el.click(); expireHeld();
+    ok(sent.length === n + 1 && stops[fan].el.querySelector('.err').textContent === 'no answer', 'with no list in time the row says no answer and nothing is sent');
+
+    reset(); latest.areas[0].entities[0].state = 'on'; apply(); n = sent.length;
+    stops[0].el.click();
+    ok(path.join('/') === 'house/+lights/all' && sent.length === n && stops.length === 1, 'All lights opens a page');
+    __r1emit('button', { type: 'press' });
+    ok(sent.slice(n).map(s => s[0] + ' ' + s[1]).join() === 'light.a turn_off,light.b turn_off', "All lights' Power turns every light off");
+
+    ok(mdiIcon('mdi:Floor Lamp') === '' && mdiIcon('hass:lamp') === '' && mdiIcon('mdi:a/b') === ''
+      && entityIcon({ id: 'light.x', kind: 'light', state: 'off', icon: 'mdi:bad name' }) === icon('lightbulb'),
+      'an icon name that is not mdi: and letters, digits and hyphens is not used');
+
+    latest = { areas: [], shortcuts: [], noArea: 2 }; apply();
     ok(path.join('/') === 'house' && noteText().startsWith('Nothing to show yet') && noteText().includes('2 labelled things'),
       'an empty house shows the hint');
 
-    LIGHT_PRESS = 'open';
-    latest = house0(); apply(); house(0); stops[0].run();
-    const seen = new Set([sel]);
-    for (let i = 0; i < stops.length; i++) { wheel('down'); seen.add(sel); }
-    ok(seen.size === 5 && [...seen].every(i => stops[i].el.classList.contains('part')), "under 'open' the wheel stops once per light or switch");
-    const n = sent.length;
-    stops[tile('Shelf') + 1].el.click();              // a tap on the value is a press on the tile
-    ok(path.join('/') === 'house/+lights/light.b' && sel === 0 && sent.length === n, "under 'open' a press opens settings with the outline on Power");
+    ROOT = 'shortcuts'; path = [ROOT]; latest = house0(); apply();
+    ok([...$('list').querySelectorAll('.head')].map(h => h.textContent).join() === 'Scenes,Scripts,Buttons'
+      && stops.length === 4 && stops.every(s => s.el.classList.contains('part')), 'Shortcuts has a heading for each kind, and a heading is not a stop');
+    const rowsBefore = buttons(); n = sent.length;
+    stops.forEach(s => s.el.click());
+    ok(sent.slice(n).map(s => s[0] + ' ' + s[1]).join() === 'scene.d turn_on,script.s turn_on,input_button.m press,button.r press',
+      'a scene and a script are turned on, a button is pressed');
+    latest.shortcuts[0].state = new Date().toISOString(); apply();     // the house reports when the scene ran
+    ok(stops.every((s, i) => word(i) === 'done' && !s.el.hasAttribute('aria-pressed')) && buttons().every((b, i) => b === rowsBefore[i]),
+      'each shortcut says done, and its report changes the rows in place');
+    latest = { areas: [], shortcuts: [] }; apply();
+    ok(noteText().startsWith('Nothing to show yet') && noteText().includes('a scene, a script or a button'), 'an empty Shortcuts shows its hint');
     checkResult = 'checks pass';
   } catch (err) {
     checkResult = 'check failed: ' + err.message;
   }
-  LIGHT_PRESS = 'toggle';
   paint();
 }
 
@@ -615,17 +713,17 @@ let front = !r1.inDeck, pausedAt = 0;     // in the home deck this page waits fo
 if (location.hash === '#check') check();
 else {
   // in front: watch the house. Away (another page, or the screen off): stop, to save the battery.
-  // Flipped to, or back after REST_MS: the House page, so a turn never changes a light on a screen nobody remembers opening.
+  // Flipped to, or back after REST_MS: the first level, so a turn never changes a light on a screen nobody remembers opening.
   r1.on('resume', e => {
     front = true; unpress();
     const from = e?.from || 'back';
-    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Math.max(0, areas.length - 1) : 0);
-    r1.haWatch();
+    if (from !== 'back' || Date.now() - pausedAt > REST_MS) house(from === 'next' ? Infinity : 0);
+    watch();
   });
   // a hold shows Penguin Frog and pauses this page before any "up" arrives
-  r1.on('pause', () => { front = false; pausedAt = Date.now(); unpress(); r1.haUnwatch(); });
-  setInterval(() => { if (front && problem) r1.haWatch(); }, RETRY_MS);
+  r1.on('pause', () => { front = false; pausedAt = Date.now(); unpress(); takeHeld(); r1.haUnwatch(); });
+  setInterval(() => { if (front && problem) watch(); }, RETRY_MS);
   r1.deckPages(1, 0);
   build();
-  if (front) r1.haWatch();
+  if (front) watch();
 }

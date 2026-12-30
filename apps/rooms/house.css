@@ -20,7 +20,7 @@ button:focus { outline: none; }
   font-size: 28px; line-height: 28px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .crumb.last { flex: 0 1 auto; min-width: 0; }
 .sep { flex: none; padding: 28px 8px 20px; font-size: 28px; line-height: 28px; color: var(--dim); }
-/* the title bar: the level's name, stripes, and how many are on. Below the House page it has a box at its
+/* the title bar: the level's name, stripes, and how many are on. Below the first level it has a box at its
    left end, and a tap on the bar goes up one level */
 #titlebar { position: absolute; top: 68px; left: 22px; right: 22px; height: 46px; display: flex; align-items: center; gap: 12px;
   padding: 0 12px; background: var(--k); border-radius: 6px 6px 0 0; }
@@ -49,20 +49,16 @@ h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-h
 .name { flex: 1; min-width: 0; font-size: 32px; line-height: 1; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .name small:empty { display: none; }
-/* a light's value: a stop of its own, inside its tile, while the light is on. idle: only a word, and a tap on it is a tap on the tile */
-.val { flex: none; min-width: 92px; height: 60px; display: flex; align-items: center; justify-content: center; padding: 0 10px;
-  font-size: 32px; line-height: 1; background: #000; color: var(--k); border-radius: 4px; }
-.val.idle { min-width: 0; padding: 0; background: none; font-size: 28px; color: var(--dim); }
 .says { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 28px; line-height: 1; }
 .word { color: var(--dim); }
 .live .word { color: #fff; }
 .go { flex: none; font-size: 48px; line-height: 1; }
 .err { color: var(--bad); }
 .err:empty { display: none; }
-/* a scene is never on: its tile stands up while it says "done" */
+/* a shortcut is never on: its tile stands up while it says "done" */
 .part.on, .part.k-scene.live { background: var(--k); border-color: var(--k); color: #000; box-shadow: 8px 8px 0 var(--k2); }
 .part.on::after, .part.k-scene.live::after { display: none; }
-.part.on .word, .part.on .err, .part.on .px, .part.on .val.idle, .part.on small,
+.part.on .word, .part.on .err, .part.on .px, .part.on small,
 .part.k-scene.live .word, .part.k-scene.live .px { color: #000; }
 .part.away { color: var(--dim); }
 .part.away::after { border-bottom: 2px dashed var(--dim); }
@@ -70,12 +66,11 @@ h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-h
 /* the cursor. On a tile it takes the place of the border, and the shadow reaches further so it still shows */
 .sel { outline: 5px solid #fff; outline-offset: 0; }
 .part.on.sel, .part.k-scene.live.sel { box-shadow: 11px 11px 0 var(--k2); }
-.val.sel { outline-width: 4px; outline-offset: 2px; }
 /* pressed: the ring takes the shadow's colour, and a tile goes down onto its shadow */
-.part.pressed, .part:active, .val.pressed, #done.pressed, #done:active { outline: 6px solid var(--k2); outline-offset: 0; }
+.part.pressed, .part:active { outline: 6px solid var(--k2); outline-offset: 0; }
 .part.on.pressed, .part.on:active { transform: translate(6px, 6px); box-shadow: 2px 2px 0 var(--k2); }
 
-/* the House page: three tall tiles, so nothing scrolls */
+/* the House page: a tall tile for each section, so nothing scrolls */
 .part.big { height: 142px; gap: 20px; padding: 0 18px; }
 .part.big .px { width: 72px; height: 72px; }
 .part.big .name { display: flex; flex-direction: column; gap: 14px; font-family: var(--title); font-size: 24px; line-height: 1.5; text-transform: uppercase; }
@@ -83,9 +78,14 @@ h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-h
 .part.big.on .name small { color: #000; }
 .house .row { margin-bottom: 20px; }
 
-/* an open setting, on the whole screen */
+/* a light's page: Power, the tabs, then the visible setting */
 #open { position: absolute; top: 124px; left: 30px; right: 36px; bottom: 36px; display: flex; flex-direction: column; }
-#value { margin: 36px 0 0; font-family: var(--title); font-size: 48px; line-height: 1.5; text-align: center; color: #fff; }
+#power .row { margin: 0; }
+/* touch only, 76 px tall however small the label. The chosen one is filled in the kind's colour */
+#tabs { display: flex; gap: 6px; margin: 18px 0 0; }
+.tab { flex: 1; height: 76px; border: 0; border-bottom: 3px solid var(--kd); background: none; color: var(--dim); font-size: 28px; }
+.tab.at { color: #000; background: var(--k); border-radius: 6px 6px 0 0; border-bottom-color: var(--k); }
+#value { margin: 24px 0 0; font-family: var(--title); font-size: 48px; line-height: 1.5; text-align: center; color: #fff; }
 #value.long { font-size: 32px; }
 #openerr { height: 28px; margin: 4px 0 20px; font-size: 28px; line-height: 1; text-align: center; }
 .scale { display: flex; align-items: center; gap: 12px; }
@@ -96,7 +96,6 @@ h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-h
 .seg { flex: 1; border: 3px solid var(--k); }
 .seg.lit { background: var(--k); border-color: var(--k); }
 .seg.at { outline: 3px solid #fff; outline-offset: 2px; }
-#done { margin-top: auto; height: 88px; border: 3px solid var(--dim); border-radius: 6px; background: #000; color: var(--dim); font-size: 28px; }
 
 /* what the page has to say when it has no rows: a small window of its own */
 #note { position: absolute; top: 150px; left: 30px; right: 38px; padding: 18px 18px 22px; font-size: 28px; line-height: 1.2; color: #fff;
