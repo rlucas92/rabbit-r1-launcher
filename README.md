@@ -489,8 +489,9 @@ Tried on an R1 on 2026-12-29, against a hub with one room, three lights and one 
   next turn sent a colour temperature.
 - A press right after a flip to Shortcuts went out 51 ms later. Before the connection was kept across the
   flip, it waited 2.4 s.
-- The launcher refused a command for a light and for a script without the label, and actions outside its
-  list, such as "turn off" for a scene.
+- The launcher refused a command for a light without the label, and actions outside its list: "turn off"
+  for a scene or a script, "press" for a light. Running a script without the label was not tried, because
+  a miss would have changed the picture on the frame.
 - The pages' own checks, and `tools/deck-check.sh` with the flip to Shortcuts and back.
 
 Not tried yet: a real light followed through a change, a real scene or script run from the R1, a `button`
