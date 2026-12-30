@@ -304,7 +304,7 @@ Two pages of the deck hold what Home Assistant has. **House** is the lights and 
 | House | Two tall tiles: **Lights** and **Devices**, each saying how many are on. One with nothing in it is left out | Moves the outline. Past the first or last tile it flips the deck | Opens it |
 | Lights or Devices | Lights: **All lights**, then each room's lights and switches, under the room's name when there is more than one room. Devices: switches that are one named part of a device. A light's tile says its brightness, such as "60%", and ends in `›` | Moves the outline. The list loops | A light: opens its page. A switch, or a light that can only be on or off: turns it on or off |
 | A light's page | A **Power** button, and under it one of Brightness, Warmth or Colour, chosen with tabs | Changes the setting that is showing, and the light follows | Power: turns the light on or off |
-| Shortcuts | Each [scene](https://www.home-assistant.io/integrations/scene/), [script](https://www.home-assistant.io/integrations/script/) and button, by name, under a heading for its kind when there is more than one kind | Moves the outline. Past the first or last row it flips the deck | Runs or presses it. Its tile says "done" for three seconds |
+| Shortcuts | Each [scene](https://www.home-assistant.io/integrations/scene/), [script](https://www.home-assistant.io/integrations/script/) and button, by name, under a heading for its kind when there is more than one kind | Moves the outline. Past the first or last row it flips the deck | Runs or presses it. Its tile says "done" for three seconds. A script that takes a while says what it is doing until it ends, then "done", and a press on it while it runs does nothing |
 
 Colour says the kind: lights are orange, shortcuts pink, devices and plain switches teal. A fill says it is
 on: what is on is a solid tile that stands up on a hard shadow, and what is off is a plain line with a thin
@@ -430,7 +430,13 @@ back to the home screen. No rebuild is needed. The two pages share their style a
 
 - **Give each lamp its own icon.** Pick one in Home Assistant, as above, and it shows on the R1 the next
   time the page starts watching.
-- **The frame from the R1.** Label a script such as "Frame: next picture" and it is a row in Shortcuts.
+- **The frame from the R1.** Label the picture frame's scripts and each is a row in Shortcuts: "Frame: next
+  picture", "Frame: previous picture", "Frame: send the picture to my phone" and "Frame: sync with the
+  album". Next and Previous say "waking the frame" while the frame wakes and redraws, which takes about a
+  minute, and the sync says "syncing". From the R1 the sync is always a plain one: the launcher sends a
+  script no data, so it cannot ask for a resync.
+- **Your own text for a long script.** Add the script's entity ID and a few words to `RUNNING`, near the
+  top of `apps/rooms/house.js`. Its row then says them from the press until the script ends.
 - **A button for an automation.** Make an `input_button` helper, start an automation from it, label it.
 - **Your own colours.** The kinds' colours are the first lines of `house.css`: `--orange` for lights,
   `--pink` for shortcuts, `--teal` for devices, `--purple` for the shadow. The lines under them give each
@@ -445,6 +451,18 @@ back to the home screen. No rebuild is needed. The two pages share their style a
 
 A row shows what you asked for at once and keeps it until Home Assistant reports the same, or three seconds
 pass. If Home Assistant refuses or does not answer, the row says "no answer".
+
+A script that takes a while says so. Home Assistant reports a script as on while it runs. While it does,
+the script's tile stays filled, and a press on it gives the firmer vibration and sends nothing. When the
+script ends, its row says "done" for three seconds. A script listed in `RUNNING` in `apps/rooms/house.js`
+says its own text from the press: the picture frame's next and previous picture say "waking the frame", and
+its sync says "syncing". If Home Assistant does not report a listed script running within about three
+seconds, its row says "no answer". A script that is not listed says "done" at the press, as a scene does,
+and "running" only if Home Assistant still reports it running after that.
+
+<p align="center">
+  <img src="docs/screens/shortcuts-frame.png" alt="Shortcuts: the frame's next picture row says waking the frame" width="200">
+</p>
 
 While House or Shortcuts is in front the launcher holds one WebSocket connection to Home Assistant and gets
 every change as it happens. A flip between the two keeps the connection; it closes half a second after you
@@ -476,7 +494,8 @@ the launcher's page on the R1, to look at what a page holds. Opening `apps/rooms
 pages' own checks and never connects to the house.
 
 Limits: lights, switches, scenes, scripts and buttons only (no covers, fans or media players). A script
-that needs fields runs without them. Warmth and Colour on a light's page are reached by touch only, or by
+that needs fields runs without them. A script that is running cannot be started again from the R1 until it
+ends, whatever its mode in Home Assistant, and its row cannot tell whether it ended well. Warmth and Colour on a light's page are reached by touch only, or by
 asking Penguin Frog. A press is sent 0.3 seconds after the button is let go, because it may be the first of
 two. Penguin Frog can miss what is said in the first third of a second of a hold: wait for the tone. A lamp
 may report a slightly different white or hue than the one asked for.
@@ -496,6 +515,10 @@ Tried on an R1 on 2026-12-29, against a hub with one room, three lights and one 
 
 Not tried yet: a real light followed through a change, a real scene or script run from the R1, a `button`
 or `input_button` on a real hub, a press on a row under Devices, and a spoken command after the tone.
+
+A running script's text was added on 2026-12-30. It was checked in a desktop browser against the simulated
+house, with the pages' own checks, and the picture above is from there. It has not been tried on an R1 or
+against a real hub yet.
 
 ### 6. Connecting: USB cable
 

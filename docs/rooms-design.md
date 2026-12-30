@@ -360,7 +360,7 @@ Not in the prototype. Here to check that the patterns hold.
 |---|---|---|---|
 | Light | 60% | on/off | brightness, warmth (*amount*), colour (*round*), effect (*choice*) |
 | Switch | on | on/off | none |
-| Scene, script, button | its name | runs it; the row says "done" | none |
+| Scene, script, button | its name | runs it; the row says "done". A script that takes a while says what it is doing until it ends | none |
 | Fan | 50% | on/off | speed (*amount*), preset (*choice*), swing (*on/off*) |
 | Blind, cover | open 40% | open or close; stop while moving | position (*amount*) |
 | Speaker, media player | playing, and the title | play/pause | volume (*amount*), source (*choice*), next and previous (*action*) |

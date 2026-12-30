@@ -52,10 +52,12 @@ h1 { margin: 0; min-width: 0; font-family: var(--title); font-size: 24px; line-h
 .says { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 28px; line-height: 1; }
 .word { color: var(--dim); }
 .live .word { color: #fff; }
+/* a running script's text ("waking the frame") takes two lines, so the name beside it is not cut */
+.doing .word { max-width: 10ch; text-align: right; }
 .go { flex: none; font-size: 48px; line-height: 1; }
 .err { color: var(--bad); }
 .err:empty { display: none; }
-/* a shortcut is never on: its tile stands up while it says "done" */
+/* a shortcut is never on: its tile stands up while it says "done", or what a running script is doing */
 .part.on, .part.k-scene.live { background: var(--k); border-color: var(--k); color: #000; box-shadow: 8px 8px 0 var(--k2); }
 .part.on::after, .part.k-scene.live::after { display: none; }
 .part.on .word, .part.on .err, .part.on .px, .part.on small,
