@@ -1,11 +1,152 @@
 # Rooms: design
 
-Status: chosen by the owner on 20 Dec 2026. The build steps are in [rooms-plan.md](rooms-plan.md).
+Status: the first design was chosen by the owner on 20 Dec 2026; its build steps are in
+[rooms-plan.md](rooms-plan.md). On 29 Dec 2026 the owner chose a second design, [the House page by
+kind](#second-design-the-house-page-by-kind), which replaces the House and Room levels and the look. The rest
+of this note is the first design, kept as the record of why the inputs work as they do; where the second
+design replaced something, it says so.
 The rules that carry over to other pages are in [designing-for-the-r1.md](designing-for-the-r1.md).
 
 Rooms is the part of the home deck that controls the house through Home Assistant. This note redesigns how
 it is used, and sets the patterns that later device types, scenes and other functions build on. The first
 build is a prototype with lights and switches only.
+
+## Second design: the House page by kind
+
+Chosen by the owner on 29 Dec 2026, after a week with the first design. Built on the branch
+`feat/house-by-kind`, together with the label filter.
+
+<p align="center">
+  <img src="screens/house.png" alt="The House page: Lights, Scenes and Devices" width="240">
+  <img src="screens/house-lights.png" alt="Lights: a light that is on, with its value, and two things that are off" width="240">
+</p>
+
+The screenshots are from the R1, showing the page's sample house.
+
+### What was wrong
+
+The owner's report, and what the hub held that day:
+
+| Report | Cause |
+|---|---|
+| Landing on a room is busy: scenes, lights and switches in one long list | The house has one real room, so the House level added a step and no order. That room's list held everything |
+| The House page is long | Ten scenes, nine of them colour presets of one lamp, and eight of those with no area: eight rows above the first room |
+| A light has two boxes, on/off and `›` | Decision 2 of the first design. Every light cost two wheel stops, on or off |
+| A scene, a light and a switch look the same | Every row was a white outline. The kind was only in the name |
+| Things show that are never used from the R1 | Everything in Home Assistant was listed. The only way to leave something out was to hide it everywhere |
+
+### Decisions
+
+**1. How is the house organised?**
+
+- **Chosen: a House page by kind.** `House > Lights | Scenes | Devices`. Each is a tall tile with its
+  colour, its icon and a summary, and opens a short list. Rooms are headings inside Lights. With three tiles
+  nothing on the House page scrolls.
+- A deck page per kind, flipped with the wheel as rabbitOS 2 flips its cards: not chosen. One level
+  shallower, but a long list is a long walk to the next page.
+- Keep `Rooms > Living Room` and tidy the room page with icons, colours and grouped scenes: not chosen. The
+  smallest change, but the extra level stays.
+
+Lights is first because the owner's everyday tasks are lights on and off, dimming and colours.
+
+**2. How does one light give both on/off and its settings?** Replaces decision 2 of the first design.
+
+- **Chosen: press what you change.** One tile per light. A press on the tile turns it on or off. While the
+  light is on and has settings, its value ("60%") is the next stop of the wheel, inside the same tile, and a
+  press there opens the settings with the outline on Brightness. An off light has one stop.
+- Press toggles, and the settings open by touch or by voice only: not chosen. No route to dimming with the
+  wheel and the button.
+- Press opens the light, with Power as its first row: not chosen as the default, because on/off then takes
+  two presses. The owner asked to be able to try it, so it is built: set `LIGHT_PRESS` to `'open'` at the top
+  of `apps/rooms/index.html`.
+
+The value is part of every light's tile from the start and only stops being a stop of the wheel, so a row
+keeps all its parts and is still changed in place. When a light goes off under the outline, the outline
+moves to that light's tile. A tap on a value that is not a stop is a tap on its tile.
+
+**3. What shows?**
+
+- **Chosen: only what has the label `expose-to-r1` in Home Assistant.** A light or switch needs the label
+  on itself or its device, and on its room. A scene needs only its own.
+- A room's label showing everything in the room: not chosen. One label on a room would bring back the busy
+  list.
+- Ignoring labels on rooms: not chosen. A room's label is how a whole room is kept off the R1.
+- With nothing labelled, showing everything: not chosen. The page shows a hint that names the label.
+- A room's scenes inside the room, or in both places: not chosen. Scenes are only under Scenes.
+
+The filter is in the launcher (`HomeAssistant.kt`), not only on the page, so a page cannot switch something
+without the label. The label is matched by its ID, `expose_to_r1`. The template uses `label_entities`,
+`label_devices` and `label_areas`, and not `labels(device_id(x))`: for something with no device that is
+`labels(none)`, which returns every label. A label change shows the next time the page comes to the front,
+or when a light, switch or scene changes. Following label changes live would need another subscription, and
+is not built.
+
+**4. The look**
+
+Three looks were drawn on the same seven screens: Sticker windows (thick outlines, striped title bars, hard
+offset shadows), Phosphor (one hue per section, thin rules, fills only where something is on) and Card stack
+(a band of colour on top, borderless slabs, closest to rabbitOS 2).
+
+- **Chosen: Sticker windows, with Phosphor's off rows.** A striped title bar per level. What is on is a
+  solid tile in its kind's colour, standing on a hard shadow in a second colour. What is off is a plain line
+  with a thin rule under it, so a long list is not a column of boxes.
+- Card stack: not chosen. Its off slabs were dark grey on black, 1.3:1, so their edges barely showed.
+
+The principle: **colour says the kind, a fill says it is on.** The state is still a word or a number too.
+
+| Thing | Colour | Used for |
+|---|---|---|
+| Lights | `#ff8a1f` orange | Title bar, bulb icon, the fill of a light that is on |
+| Scenes | `#ff4fa8` pink | Title bar, icon, the fill while a scene says "done" |
+| Devices and plain switches | `#19e0c8` teal | Title bar, icon, the fill of a switch that is on |
+| Shadow | `#b07cff` purple under orange, teal under pink, pink under teal | The shadow of what is on, and the ring while pressed |
+| Rule under what is off | `#c26100`, `#cf4590`, `#109282` | The kind's dim colour: 5.0:1, 4.9:1 and 5.5:1 on black |
+| Dim text | `#9a9a9a` | Room headings, "off", breadcrumbs: 7.5:1 on black |
+
+Black text on the fills is 8.9:1 on orange, 6.9:1 on pink and 12.5:1 on teal. The cursor is a 5 px white
+outline. On a tile that is on, the shadow reaches 3 px further, so it still shows outside the outline.
+A light's bulb is an outline when off and solid with rays when on. There are no gradients or glows; the
+title bar's stripes are hard lines.
+
+Changed from the first design's look: the 2 px grey box round every row is gone, the radius is 6 px and not
+10, and the title is black on the kind's colour. A light's value is 60 px tall, under the 76 px touch size:
+the tile round it takes the tap when the value is not a stop, and is 88 px tall.
+
+### Wheel clicks and presses, before and after
+
+Counted from the House level with the outline on its first row, for the owner's house on 29 Dec 2026:
+one room with three lights and ten scenes, taking Corner light and TV lamp as on and Sunset Lamp as off.
+"After" assumes the three lights, their room and the scene Default have the label. The counts were worked
+out from the two pages' lists, not timed on the device. Lists loop below the House level, so
+the shorter way round is counted.
+
+| Task | Before | After |
+|---|---|---|
+| All lights off | 10 clicks, 2 presses | 0 clicks, 2 presses |
+| TV lamp off | 10 clicks, 2 presses | 2 clicks, 2 presses |
+| Open TV lamp's Brightness | 10 clicks, 3 presses | 1 click, 3 presses |
+| Open Corner light's Colour | 14 clicks, 3 presses | 5 clicks, 3 presses |
+| Run the scene Default | 8 clicks, 2 presses | 1 click, 2 presses |
+
+Before, eight of the clicks in every row were the walk past the scenes with no area to reach the room.
+After, a light that is on has two stops and a light that is off has one, so the counts for one lamp change
+by a click or two with what is on.
+
+### Not built
+
+- A Frame section (next picture, send to the phone). Those are scripts, which the launcher does not allow
+  yet: it needs an entry in the list of what a page may do, and a label rule of its own.
+- Folding a lamp's colour scenes into the lamp's own page. Labels already keep them off the R1.
+
+### Sources
+
+- rabbitOS 2's cards: <https://rabbit.tech/newsroom/rabbitos-2-launch>
+- A colour per control on the OP-1: <https://teenage.engineering/guides/op-1/original/layout>
+- Home Assistant 2026.2's Home dashboard, by summaries and areas: <https://www.home-assistant.io/blog/2026/02/04/release-20262>
+- The tile card, where the icon toggles and the rest opens more: <https://www.home-assistant.io/dashboards/tile>
+- The M5Stack Dial as a Home Assistant control: <https://docs.m5stack.com/en/homeassistant/applications/dashboard/dial_v1.1_ha_hmi>
+- Icons: the [Pixel Icon Library](https://pixeliconlibrary.com) by HackerNoon, CC BY 4.0. The two bulbs are in
+  `apps/rooms/icons/`, with the licence note.
 
 ## Requirements
 
@@ -23,7 +164,7 @@ build is a prototype with lights and switches only.
 | Input | Does |
 |---|---|
 | Wheel | Acts on what is outlined. In a list it moves the outline, and the list loops. On an open setting it changes the value |
-| Press | Does what the outlined thing says: a light turns on or off, a `›` opens, an open setting closes |
+| Press | Does what the outlined thing says: a light turns on or off, a light's value opens its settings, an open setting closes |
 | Double press | Back: up one level. Everywhere in the launcher |
 | Triple press | Sleep. The screen also sleeps by itself after a minute, as today |
 | Hold | Talk to Penguin Frog. The microphone starts when the hold is recognised (0.35 s): a tick, a short tone, and he comes to the front |
@@ -54,6 +195,9 @@ What passes: text contrast (dim grey on black is about 7.5:1, the accent about 6
 by colour alone, the outline is a clear focus indicator, and there are no gradients, glows or looping motion.
 
 ## The screens
+
+The first design's screens. The House and Room levels were replaced by [the second
+design](#second-design-the-house-page-by-kind); Light settings and Open setting work the same, in the new look.
 
 On the 480 x 640 screen. The box is the outline.
 
@@ -88,6 +232,8 @@ On the 480 x 640 screen. The box is the outline.
 
 ### 1. How do you move between rooms?
 
+Replaced on 29 Dec 2026: the House page lists kinds, and rooms are headings inside Lights.
+
 - **Chosen: B. A House page that opens rooms.** Rooms is one page of the deck, a list of rooms.
 - A. Room after room (today): rejected, the wheel passes every row of every room and there is no place for
   house-wide things.
@@ -95,6 +241,9 @@ On the 480 x 640 screen. The box is the outline.
   walk on to the next room.
 
 ### 2. On a room, how do you reach both on/off and a light's settings?
+
+Replaced on 29 Dec 2026 by one tile per light, with its value as a stop while it is on. Twice the wheel
+clicks did prove tiresome.
 
 - **Chosen: A. Two stops on a row** (the owner's first proposal): an on/off part and a `›` part.
 - B. Press toggles, settings by a tap on `›` or by hold and turn: chosen first, then dropped with hold and
@@ -139,7 +288,7 @@ Interaction:
   the House page, so a turn of the wheel never changes a light on a screen nobody remembers opening.
 - **Haptics**: a light tick for each step, a firmer bump at the end of a range and where a list loops, one
   tick for on and two for off.
-- **All lights stays**, as the first row of a room with two or more lights, with the same two parts.
+- **All lights stays**. Since the second design it is the first row of Lights, for the whole house.
 - **Hold and turn is removed** (12), from Rooms and from the home deck.
 - **Device kinds are described, not hard-wired.** For each kind the page holds what its row says, what a
   press does, and its settings. Each setting is one of a few shared types: *on/off*, *amount* (two ends:
@@ -147,10 +296,10 @@ Interaction:
 
 Look and accessibility:
 
-- **Touch targets are at least 76 px (7 mm) both ways** (9). Rows are 88 px tall, `›`, `−` and `+` are 88 px
+- **Touch targets are at least 76 px (7 mm) both ways** (9). Rows are 88 px tall, `−` and `+` are 88 px
   wide, breadcrumbs have a 76 px tall touch area.
 - **Text**: 32 px for names, 28 px for states and breadcrumbs, the pixel title font in multiples of 8 only.
-- **State is a word as well as a colour.** Unavailable is a dashed border and the word.
+- **State is a word as well as a colour.** Unavailable is a dashed rule and the word.
 - **No bar on a row**: the percentage says it. The bar is on the open setting, with its track outlined in
   the dim grey (10).
 - **The value is white on black**, outside the scale, so it reads on any colour.
@@ -160,7 +309,8 @@ Look and accessibility:
 - **Real controls underneath**: rows are buttons with their pressed state, the open setting is a slider with
   its value, "no answer" is a status.
 - **Words**: "brightness", "warmth", "colour", "unavailable". No "wheel:" label.
-- **Kept on purpose**: the launcher's black, white and pixel fonts, 30 px margin, 10 px padding and radius.
+- **Kept on purpose**: the launcher's black background and pixel fonts. The second design added a colour
+  for each kind.
 
 Left out for now, on purpose: opening the only room directly when the house has one; named colour swatches
 to tap; a slide between levels; faster steps on a fast spin.
@@ -184,16 +334,15 @@ Not in the prototype. Here to check that the patterns hold.
 Two more setting types cover all of it: *choice* (the wheel picks one from a list) and *action* (a press
 runs it).
 
-- **Scenes**: built. A room's scenes are its first rows, by name, above All lights. Scenes with no area are
-  rows on the House page, above the rooms. A press runs the scene and the row says "done". Folding many
-  scenes into one `Scenes ›` row is not built.
+- **Scenes**: built. Every labelled scene is a row under Scenes on the House page, by name, whatever its
+  area. A press runs the scene and the row says "done".
 - **Devices**: built. A switch that is one named part of a device (a voice satellite's "Timer ringing", a
-  picture frame's "Pause slideshow") is a row on the Devices page, the last row of the House page, and not in
-  its room. Home Assistant's entity registry tells them apart: the device's main entity has no name of its
+  picture frame's "Pause slideshow") is a row under Devices, the last tile of the House page, and not under
+  Lights. Home Assistant's entity registry tells them apart: the device's main entity has no name of its
   own. One flat list, each row with the device's name in front. A level for each device is not built.
 - **Order of rooms**: by name today. Later from Home Assistant's floors, or the most used first.
-- **Other Home Assistant functions** go on the House page as rows: everything off, a running timer, what is
-  playing.
+- **Other Home Assistant functions** go on the House page as tiles of their own kind and colour, such as the
+  picture frame.
 - **Voice that knows the room**: a hold inside a room could tell Home Assistant which room is meant.
   "Penguin Frog, open the kitchen" could land on that room.
 - **What the launcher allows**: today the native part knows lights and switches by name and allows two
@@ -215,4 +364,4 @@ runs it).
 - The Camera's stronger haptic at the end of a range: `apps/camera/index.html:577`
 - The screen sleeps by itself after the system timeout, 60 s on this R1: `MainActivity.kt:98`
 - Screen: 480 x 640 at 2.88 inches is about 278 pixels per inch, so 7 mm is about 76 px.
-- The owner's house today: one room with two lights (one is a light group) and two switches.
+- The owner's house on 20 Dec 2026: one room with two lights (one is a light group) and two switches.

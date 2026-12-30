@@ -75,10 +75,12 @@ The screenshots show the original Italian labels; the app itself is now in Engli
   [Assist pipeline](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/) and the answer is
   spoken on the R1. A press in another app opens it. See [Penguin Frog](#penguin-frog-home-assistant).
 - **Home deck** (this fork): the home screen is a deck of pages that the wheel flips: the clock, Penguin Frog,
-  then **Rooms**, a list of the house's rooms (Home Assistant areas). A press opens a room: a row for each
-  scene, to run it, and each light and switch, to turn it on or off. A light's brightness, warmth and colour each open on a screen of
-  their own, where the wheel changes the value. A double press goes back a level. Past a page's end the
-  wheel flips on; past the last page it opens the app menu. Hold the button to talk to Penguin Frog from any
+  then the **House** page (the app `rooms`), which holds what Home Assistant has, by kind: Lights, Scenes
+  and Devices. A press opens one. Inside, a press turns a light or switch on or off, or runs a scene. While
+  a light is on, its value ("60%") is the next stop of the wheel: a press there opens its brightness, warmth
+  and colour, each on a screen of its own where the wheel changes the value. Only what has the label
+  `expose-to-r1` in Home Assistant shows. A double press goes back a level. Past a page's end the wheel
+  flips on; past the last page it opens the app menu. Hold the button to talk to Penguin Frog from any
   page. See [The home deck and Rooms](#the-home-deck-and-rooms).
 - **Compass**: pixel-art compass rose and a coordinates view (latitude/longitude, altitude,
   accuracy, speed, satellites); the wheel switches view. The R1 has no magnetometer, so the direction comes
@@ -280,35 +282,66 @@ the button, the microphone and the speaker.
 | On the home screen | What it does |
 |---|---|
 | Turn the wheel | Acts on what is outlined. In a list it moves the outline; on an open setting it changes the value. Past the end of a deck page: the next page. Past the last page: the app menu |
-| Press | Does what the outlined thing says: a notification opens, a room opens, a light or switch turns on or off, a `›` opens a light's settings, an open setting closes. On the clock with nothing selected: Penguin Frog |
+| Press | Does what the outlined thing says: a notification opens, Lights, Scenes or Devices opens, a light or switch turns on or off, a scene runs, a light's value opens its settings, an open setting closes. On the clock with nothing selected: Penguin Frog |
 | Double press | Back: up one level. From the top of a page: the clock |
 | Triple press | Sleep, as everywhere |
 | Hold | Talk to Penguin Frog. The microphone starts when the hold is recognised (0.35 s): a tick, a short tone, and he comes to the front. After his answer the page you were on comes back |
 
 No action needs the wheel and the button together.
 
-**Rooms** shows what Home Assistant has, in four levels:
+The **House** page shows what Home Assistant has, by kind, in four levels:
+
+<p align="center">
+  <img src="docs/screens/house.png" alt="The House page: Lights, Scenes and Devices" width="240">
+  <img src="docs/screens/house-lights.png" alt="Lights: a light that is on, with its value, and two things that are off" width="240">
+</p>
 
 | Level | Shows | The wheel | A press |
 |---|---|---|---|
-| House | A row for each [scene](https://www.home-assistant.io/integrations/scene/) with no area, then a row for each [area](https://www.home-assistant.io/docs/organizing/areas/) with at least one light, switch or scene, and how many are on. **Devices** is the last row, when there is something for it | Moves the outline. Past the first or last row it flips the deck | Runs the scene, or opens the room or Devices |
-| Room | A row for each scene, then each light and switch. A light's row has two parts: on/off, and `›` | Moves the outline over each part. The list loops | Runs the scene, turns it on or off, or opens the light's settings |
+| House | Up to three tall tiles: **Lights**, **Scenes** and **Devices**. Lights and Devices say how many are on; Scenes says how many there are. One with nothing in it is left out | Moves the outline. Past the first or last tile it flips the deck | Opens it |
+| Lights, Scenes or Devices | Lights: **All lights**, then each room's lights and switches, under the room's name when there is more than one room. Scenes: each [scene](https://www.home-assistant.io/integrations/scene/), by name. Devices: switches that are one named part of a device. A light's tile holds its value, such as "60%" | Moves the outline. While a light is on, its value is a stop of its own. The list loops | On a tile: turns it on or off, or runs the scene. On a light's value: opens the light's settings, with the outline on Brightness |
 | Light settings | Power, then what the light offers: Brightness, Warmth, Colour | Moves the outline. The list loops | Power turns the light on or off. Another row opens that setting |
 | Open setting | One value on the whole screen, and a scale that shows where it is | Changes the value, and the light follows | Closes it |
 
-The line above the title names the levels above. Tap a name to jump to it. A swipe to the right goes back,
-as a double press does. On the home deck it can start anywhere on the screen; in other apps it starts at
-the left edge, so their own sideways gestures keep working. After more than two minutes away, Rooms starts again at the House page.
+Colour says the kind: lights are orange, scenes pink, devices and plain switches teal. A fill says it is
+on: what is on is a solid tile that stands up on a hard shadow, and what is off is a plain line with a thin
+rule under it. A light's bulb is an outline when it is off and solid with rays when it is on. The state is
+always a word or a number too.
 
-Hidden entities are left out, and so are a device's settings (entity category "config" or "diagnostic", such
-as a voice satellite's mute switch). To keep something else off the page, hide the entity in Home Assistant.
+The line above the title names the levels above. Tap a name to jump to it. A tap on the title bar goes up
+one level, and so does a swipe to the right, as a double press does. On the home deck the swipe can start
+anywhere on the screen; in other apps it starts at the left edge, so their own sideways gestures keep
+working. After more than two minutes away, the page starts again at the House level.
+
+**Choosing what shows.** Only what has the [label](https://www.home-assistant.io/docs/organizing/labels/)
+`expose-to-r1` in Home Assistant is listed:
+
+- A light or switch shows when it has the label (on itself or on its device) and its room
+  ([area](https://www.home-assistant.io/docs/organizing/areas/)) has it too. A room's label only allows the
+  room: it shows nothing by itself.
+- A scene needs only its own label, because scenes are listed together and not in a room.
+- A row under Devices follows the light and switch rule.
+- The label is matched by its Home Assistant ID, `expose_to_r1`, so "expose-to-r1" and "Expose to R1" both
+  work.
+- With nothing to show, the page says so and names the label. It also says how many labelled lights or
+  switches are in a room without the label.
+- A label change shows the next time the page comes to the front, or when a light, switch or scene changes.
+  If you remove a label while the page is open, that thing can still be switched until then.
+
+Hidden entities are left out, label or not, and so are a device's settings (entity category "config" or
+"diagnostic", such as a voice satellite's mute switch).
 A switch that is one named part of a device, such as a voice satellite's "Timer ringing" or a picture
-frame's "Pause slideshow", is a row under **Devices** and not in its room. A switch that is the device
-itself, such as a smart plug, stays in its room. Each socket of a power strip has a name of its own in Home
-Assistant, so it goes under Devices too. Lights always stay in their room.
+frame's "Pause slideshow", is a row under **Devices** and not under Lights. A switch that is the device
+itself, such as a smart plug, is listed under Lights with its room, with a teal icon. Each socket of a power
+strip has a name of its own in Home Assistant, so it goes under Devices too.
 Lights that Home Assistant combines into a [light group](https://www.home-assistant.io/integrations/group/)
-show as the group's one row. A room with two or more lights has an **All lights** row after its scenes: on/off turns
-them all off if any is on, and on otherwise; its settings change the lights that are on.
+show as the group's one tile, and the bulbs in it need no label. With two or more lights, **All lights** is
+the first row of Lights, for the whole house: a press turns them all off if any is on, and on otherwise. Its
+value says how many are on ("2 of 4") and opens settings that change the lights that are on.
+
+A press on a light can do one of two things, set by `LIGHT_PRESS` at the top of `apps/rooms/index.html`:
+`'toggle'` (the default, described above), or `'open'`, where a press opens the light's settings with the
+outline on Power and the value is only a word.
 
 On an open setting one click of the wheel is 10% of brightness (down to 0, which turns the light off), a
 tenth of the light's range of whites for warmth (up is cooler), or 15° of hue at full saturation for colour.
@@ -319,7 +352,7 @@ A row shows what you asked for at once and keeps it until Home Assistant reports
 pass. A scene's row says "done" for three seconds after a press. If Home Assistant refuses or does not
 answer, the row says "no answer".
 
-While Rooms is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
+While the House page is in front the launcher holds one WebSocket connection to Home Assistant and gets every change
 as it happens; it closes when you flip away or the screen goes off.
 
 A page can only turn on or off the lights and switches in that list, give a light a brightness, a colour
@@ -330,8 +363,8 @@ To change the deck, edit `DECK` in `app/src/main/assets/home/index.html` (folder
 rebuild. A page of the deck is an ordinary mini-app that calls `r1.deck('next' | 'prev')` when the wheel passes
 its ends, and has `"deck": true` in its manifest so the app menu opens it in the deck. The deck sends `back`
 to the page in front first: a page that used it sets `handled` on the event, and otherwise the clock comes
-back. To restyle Rooms, edit `apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms` and go
-back to the home screen. Why Rooms works this way, and how other kinds of device and scenes are meant to fit,
+back. To restyle the House page, edit `apps/rooms/index.html` (colours at the top), then `./push-app.sh rooms`
+and go back to the home screen. Why it works this way, and how other kinds of device and scenes are meant to fit,
 is in [docs/rooms-design.md](docs/rooms-design.md). The rules to keep when adding a page or a feature for this
 device are in [docs/designing-for-the-r1.md](docs/designing-for-the-r1.md).
 
@@ -341,18 +374,19 @@ presses go back and three sleep. `node tools/r1-eval.mjs '<expression>'` runs Ja
 page on the R1, to look at what a page holds. Opening `apps/rooms/index.html#check` runs the page's own
 checks and never connects to the house.
 
-Limits: Rooms has lights, switches and scenes only (no scripts, covers, fans or media players). Every scene
-is its own row: many scenes make a long list. A press is sent 0.3
+Limits: the House page has lights, switches and scenes only (no scripts, covers, fans or media players).
+Every scene is its own row: label only the scenes you want on the R1. A press is sent 0.3
 seconds after the button is let go, because it may be the first of two. Penguin Frog can miss what is said
 in the first third of a second of a hold: wait for the tone. A lamp may report a slightly different white or
 hue than the one asked for.
 
-Tried on an R1 on 2026-12-20: both check scripts, the page's own checks, and every level of Rooms by wheel,
-press, double press and back swipe with the commands recorded instead of sent, a scene's row among them.
-Devices was tried the same day against a real hub: the House page listed it last, with a picture frame's
-"Pause slideshow" and a voice satellite's "Timer ringing", and neither was in its room any more.
-Not tried yet: a spoken command after the tone, a real light followed through a change, a real scene run,
-and a press on a row under Devices.
+Tried on an R1 on 2026-12-29, with nothing labelled on the hub yet: the page showed its hint; the launcher
+refused a command for a light without the label, and the light did not change; the page's own checks passed;
+`tools/deck-check.sh` passed. The House level, Lights, a light's value, its settings, a press and a double
+press were tried with the real wheel and side button on the page's sample house, with the commands recorded
+instead of sent.
+Not tried yet: the page with real labelled rooms, lights and scenes, a real light followed through a change,
+a real scene run, a press on a row under Devices, and a spoken command after the tone.
 
 The WebView that CipherOS 7.0 ships (133) stopped the launcher once, right after an install, with
 "Detected dangling raw_ptr" on its network thread while one page load was cut short by another. Ten tries
@@ -448,7 +482,7 @@ app/src/main/java/…/MainActivity.kt   WebView, bridge, menu, power menu, back 
 app/src/main/java/…/SideButton.kt      press / double / hold logic
 app/src/main/java/…/ButtonService.kt   accessibility service (side button everywhere, power actions)
 app/src/main/java/…/Assist.kt          Penguin Frog: one voice command through Home Assistant's Assist pipeline
-app/src/main/java/…/HomeAssistant.kt   Rooms: lights, switches and scenes by area, over Home Assistant's WebSocket API
+app/src/main/java/…/HomeAssistant.kt   House page: the labelled lights, switches and scenes, over Home Assistant's WebSocket API
 app/src/main/java/…/NotifService.kt    notification listener (+ demo mode)
 app/src/main/java/…/GmailWatcher.kt    Gmail over IMAP
 app/src/main/java/…/PhotoServer.kt     Wi-Fi photo page (http + https with a local CA)

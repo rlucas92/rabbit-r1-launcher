@@ -1,7 +1,7 @@
 # Designing features for the R1
 
 Notes for adding a page or a feature to this launcher. They come from building Rooms, where the first
-version was confusing and the second was not. [rooms-design.md](rooms-design.md) has the full story of that
+version was confusing, the second was clear but busy, and the third sorted the house by kind. [rooms-design.md](rooms-design.md) has the full story of that
 page; this file keeps the rules that should carry over to anything else.
 
 ## What the device gives you
@@ -37,7 +37,9 @@ Rooms a setting opens on the whole screen, and only there does the wheel change 
 switched the wheel's job with a small label, and a turn meant to scroll changed a real light.
 
 **The outline is the cursor.** Exactly one thing is outlined, and both the wheel and the press act on it.
-If a row has two actions, give it two parts that are each a stop for the wheel (on/off, and `›`).
+If a row has two actions, the second is a part inside the same tile that is a stop of its own only while
+it can do something: a light's value ("60%") is a stop while the light is on, and opens its settings. A
+stop that comes and goes must not move the outline to another row.
 
 **Lists, in one column.** The wheel goes up and down, so the outline should too. A grid makes it zigzag.
 
@@ -45,7 +47,14 @@ If a row has two actions, give it two parts that are each a stop for the wheel (
 vibration where it wraps. On the first level the ends of the list flip the deck, so the wheel can always
 leave the page.
 
-**Shallow and named.** Four levels was the most Rooms needed. Breadcrumbs above the title name the levels
+**Sort by what people come to do.** The first level of the House page is by kind (Lights, Scenes, Devices),
+with the everyday one first, and rooms are headings inside it. A first level by room put every kind of thing
+in one long list.
+
+**Show only what was asked for.** The House page lists what has the label `expose-to-r1` in Home Assistant.
+A page that lists everything the house has is too long for five rows.
+
+**Shallow and named.** Four levels was the most the House page needed. Breadcrumbs above the title name the levels
 above, fold into `…` when they do not fit, and jump back on a tap.
 
 **Say what happened, where it happened.** A row is changed in place and never rebuilt, so nothing blinks.
@@ -70,8 +79,11 @@ Colour goes round. Say which end was reached on the screen too.
 - Names 32 px, states and breadcrumbs 28 px. The pixel title font only in multiples of 8 px.
 - About five rows fit under a title. A list longer than that scrolls with the outline.
 - State is a word as well as a colour: "on", "60%", "unavailable", "no answer".
-- One fill colour for "on", a dashed border for unavailable, the white outline for the cursor, the accent
-  outline for pressed. No gradients, glows, blinking or looping motion. Only colour changes, in 120 ms.
+- Colour says the kind, and a fill says it is on. Lights are orange, scenes pink, devices teal, each with a
+  pixel icon. What is on is a solid tile on a hard shadow; what is off is a plain line with a thin rule
+  under it; unavailable has a dashed rule. The white outline is the cursor, and a ring in the shadow's
+  colour is pressed. No gradients, glows, blinking or looping motion. Only colour changes, in 120 ms.
+- Text on a fill is black. Check each pair: 4.5:1 for text, 3:1 for a shape that carries meaning.
 - Use the words Home Assistant uses: brightness, area, scene, unavailable.
 
 ## Vibration and sound
@@ -128,3 +140,7 @@ set `handled` on the event while it has a level to go up, and stop its work on `
 | Showing the new state, then the house's last answer | The page contradicted itself for a moment: the blink |
 | Starting the microphone at button down | Android's microphone indicator flashed on every press |
 | A back swipe only from a 30 px strip at the left edge | Under 3 mm wide: too hard to hit with a finger |
+| A `›` box beside every light, as a second stop | Twice the wheel clicks for every light, on or off, and two boxes to read |
+| A first level by room | With one real room it was a step that sorted nothing |
+| The same white outline for every row | A scene, a light and a switch could only be told apart by reading |
+| Borderless dark grey slabs for what is off | 1.3:1 on black: the edges barely showed |
